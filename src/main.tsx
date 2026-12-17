@@ -1,3 +1,10 @@
+import {
+  detach,
+  logNote,
+  rememberScene,
+  resumeScene,
+  tracks,
+} from "./chronicle";
 import { liveQuery } from "dexie";
 import { stage, discard, type Staged } from "./db";
 import { forgetMarker, edited, Snapshots, startSnapshots } from "./snapshots";
@@ -258,7 +265,10 @@ function visit(k: string) {
   if (c.live && c.active !== k && e.kind === "scene") mix.scene(e);
   c.active = k;
   if (e.kind === "session") c.session = k;
-  if (e.kind === "scene") c.session = e.parent;
+  if (e.kind === "scene") {
+    c.session = e.parent;
+    rememberScene(c);
+  }
   save();
 }
 function add(kind: Entry["kind"], parent = "") {
@@ -271,9 +281,8 @@ function add(kind: Entry["kind"], parent = "") {
   visit(e.id);
   save();
 }
-function quick() {
-  const n = item("note", "Быстрая заметка", c.session);
-  c.entries.push(n);
+function quick(type = "Заметка") {
+  const n = logNote(c, type, "");
   quickId = n.id;
   openModal("Быстрая заметка");
   save();
@@ -352,6 +361,7 @@ function remove(e: Entry) {
     for (const r of c.entries)
       if (ids.has(r.parent) && r.kind !== "note") ids.add(r.id);
   c.entries = c.entries.filter((r) => !ids.has(r.id));
+  detach(c.entries, ids);
   for (const r of c.entries) r.links = r.links.filter((k) => !ids.has(k));
   for (const f of c.files) {
     if (ids.has(f.session)) f.session = "";
@@ -411,9 +421,21 @@ function Editor({ e }: { e: Entry }) {
           "Сессия",
           e.parent,
           options(c.entries.filter((r) => r.kind === "session")),
-          (v) => (e.parent = v),
+          (v) => {
+            e.parent = v;
+            delete e.sceneRef;
+          },
+        )}
+      {note &&
+        pick(
+          "Сцена записи",
+          e.sceneRef ?? "",
+          options(children(e.parent)),
+          (v) => (e.sceneRef = v || undefined),
         )}
       {inputs({ text: "Описание · Markdown" })}
+      {tracks(e) &&
+        field("Следующий шаг", e.nextStep ?? "", (v) => (e.nextStep = v))}
       {card && ["Существо", "Персонаж", "NPC"].includes(e.type) && (
         <>
           <CreatureEditor entry={e} save={save} />
@@ -691,7 +713,9 @@ function Scenario() {
               class={+c.live === j ? "chosen" : ""}
               onClick={() => {
                 c.live = !!j;
-                if (j && i < 0 && scenes.length) c.active = scenes[0].id;
+                if (j && i < 0 && scenes.length)
+                  c.active = resumeScene(c, c.session)!.id;
+                if (j) rememberScene(c);
                 if (j && by(c.active)) mix.scene(by(c.active)!);
                 save();
               }}
@@ -1034,6 +1058,8 @@ function Records() {
                 r.fields,
                 r.type,
                 r.stats?.actions || "",
+                r.nextStep || "",
+                r.phase || "",
                 query && r.sheet
                   ? Object.values(r.sheet)
                       .flat()
@@ -2523,6 +2549,13 @@ function Dialog() {
           <Tree />
         ) : modal === "Быстрая заметка" && n ? (
           <>
+            {pick(
+              "Вид записи",
+              n.type,
+              ru.note.filter((t) => t !== "Итоги сессии").map((t) => [t, t]),
+              (v) => (n.type = v),
+            )}
+            {n.sceneRef && <small>{by(n.sceneRef)?.name}</small>}
             <textarea
               autoFocus
               rows={7}
@@ -2666,7 +2699,8 @@ function App() {
             value={c.session}
             onChange={(e) => {
               const k = e.currentTarget.value;
-              if (k) visit(children(k)[0]?.id || k);
+              if (k)
+                visit((c.live ? resumeScene(c, k) : children(k)[0])?.id || k);
               else openModal("Структура сценария");
             }}
           >
@@ -2683,7 +2717,7 @@ function App() {
         <span class="space" />
         {btn(
           "Быстрая заметка",
-          quick,
+          () => quick(),
           <>
             <NotebookPen />
             <span>Заметка</span>

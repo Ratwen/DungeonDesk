@@ -18,7 +18,20 @@ const atmosphere = z.object({
 });
 export type Layer = z.infer<typeof layer>;
 export type Atmosphere = z.infer<typeof atmosphere>;
+export const phases = [
+  "В работе",
+  "Отложено",
+  "Выполнено",
+  "Провалено",
+] as const;
 const entry = z.object({
+  phase: z.enum(phases).optional(),
+  nextStep: str.optional(),
+  thread: key.optional(),
+  sceneRef: key.optional(),
+  lastScene: key.optional(),
+  doneAt: z.string().datetime().optional(),
+  met: z.array(key).optional(),
   id: key,
   parent: str,
   kind: z.enum(["arc", "chapter", "session", "scene", "card", "note"]),

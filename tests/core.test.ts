@@ -48,7 +48,7 @@ test("version and quota errors", async () => {
   await expect(
     inspect(
       new Blob([
-        (await pack([demo()], []).text()).replace('"version":6', '"version":9'),
+        (await pack([demo()], []).text()).replace('"version":7', '"version":9'),
       ]),
     ),
   ).rejects.toThrow();
@@ -76,7 +76,7 @@ test("independent effects and legacy archives", async () => {
   for (let n = 0; n < 4; n++) turn(c.battle, 1);
   expect(a.effects.map((e) => e.rounds)).toEqual([2, 0]);
   const legacy = (await pack([demo()], []).text()).replace(
-    '"version":6',
+    '"version":7',
     '"version":1',
   );
   expect((await inspect(new Blob([legacy])))[0].c.name).toBe("Дарук");
@@ -228,7 +228,7 @@ test("sheet backups retain stats and summon independent actors, version 4 still 
   const legacy = demo();
   for (const record of legacy.entries) delete record.sheet;
   const old = (await pack([legacy], []).text()).replace(
-    '"version":6',
+    '"version":7',
     '"version":4',
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
@@ -308,7 +308,7 @@ test("independent encounter snapshots, archive v6 and v5 import", async () => {
   const copy = (await inspect(await seal([c], [])))[0].c;
   expect(copy.battle.actors[0].attacks![0].name).toBe("X");
   const old = (await pack([demo()], []).text()).replace(
-    '"version":6',
+    '"version":7',
     '"version":5',
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
@@ -326,4 +326,67 @@ test("damage resistance rounds down before vulnerability and concentration caps 
   expect(target.focus).toBe(true);
   injure(target, 30, () => 20);
   expect(target.focus).toBe(false);
+});
+
+import {
+  logNote,
+  progress,
+  timeline,
+  resumeScene,
+  rememberScene,
+  summary,
+  saveRecap,
+  detach,
+  activeTrack,
+} from "../src/chronicle";
+test("recap reflects actual play, keeps secrets out and survives v7 backup", async () => {
+  const c = demo(),
+    scene = c.entries.find((e) => e.id === c.active)!,
+    s = c.entries.find((e) => e.id === c.session)!;
+  const n = logNote(c, "Решение", "Пойти на рынок");
+  expect(n.sceneRef).toBe(scene.id);
+  expect(summary(c, s.id)).not.toContain("Встречи");
+  scene.met = [scene.links[0]];
+  scene.doneAt = new Date().toISOString();
+  c.active = c.entries.filter((e) => e.kind === "scene")[1].id;
+  rememberScene(c);
+  expect(resumeScene(c, s.id)?.id).toBe(c.active);
+  const text = summary(c, s.id);
+  expect(text).toContain("Пойти на рынок");
+  expect(text).toContain("Встречи");
+  expect(text).toContain("Остановились** · Рынок фонарей");
+  expect(text).not.toContain(scene.secret);
+  expect(text).not.toContain("Узнаёт печать");
+  const r = saveRecap(c, s, text, "К чайному дому");
+  saveRecap(c, s, text, "Обойти стражу", r);
+  expect(c.entries.filter((e) => e.type === "Итоги сессии")).toHaveLength(1);
+  expect(timeline(c, s.id)).toEqual([n]);
+  const copy = (await inspect(await seal([c], [])))[0].c;
+  expect(copy.entries.find((x) => x.id === r.id)?.nextStep).toBe(
+    "Обойти стражу",
+  );
+  expect(resumeScene(copy, s.id)?.id).toBe(c.active);
+});
+test("quest status changes follow the playing session and deleted links detach", async () => {
+  const c = demo(),
+    line = logNote(c, "Сюжетная линия", "Пропажа"),
+    q = logNote(c, "Задача", "Опросить стражу");
+  q.thread = line.id;
+  q.nextStep = "Найти офицера";
+  const s = item("session", "День второй", c.entries[1].id);
+  c.entries.push(s);
+  c.session = s.id;
+  expect(summary(c, s.id)).toContain("Найти офицера");
+  progress(c, q, "Выполнено");
+  progress(c, q, "Выполнено");
+  expect(activeTrack(q)).toBe(false);
+  expect(timeline(c, s.id)).toHaveLength(1);
+  expect(timeline(c, s.id)[0].sceneRef).toBeUndefined();
+  detach(c.entries, new Set([line.id]));
+  expect(q.thread).toBeUndefined();
+  const legacy = (await pack([demo()], []).text()).replace(
+    '"version":7',
+    '"version":6',
+  );
+  expect((await inspect(new Blob([legacy])))[0].c.name).toBe("Дарук");
 });
