@@ -1,0 +1,41 @@
+.tactics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.tactics .row > * {
+  min-width: 0;
+}
+.tactics select,
+.tactics input {
+  width: 100%;
+  min-width: 0;
+}
+.tactics input[type="checkbox"] {
+  width: 22px;
+  flex-shrink: 0;
+}
+.creature,
+.estimate {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #17181b;
+  padding: 10px 12px;
+}
+.tactics b,
+.tactics summary {
+  color: var(--gold);
+}
+.tactics summary {
+  min-height: 44px;
+  padding: 4px 0;
+}
+.creature small,
+.tactics output {
+  display: block;
+  white-space: pre-wrap;
+}
+.tactics p {
+  margin: 6px 0;
+}

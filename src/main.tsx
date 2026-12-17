@@ -13,6 +13,8 @@ import { clearSamples } from "./atmosphere";
 import { Illustration, clearThumbnails } from "./images";
 import { Paged } from "./Paged";
 import "./compat";
+import { Library as CreatureLibrary } from "./Library";
+import { copyMonster } from "./bestiary";
 import { SheetPanel } from "./SheetPanel";
 import { CreatureEditor, Effects } from "./encounters";
 import { summon } from "./core";
@@ -990,6 +992,13 @@ function Records() {
               {t}
             </button>
           ))}
+        </div>
+      )}
+      {card && (
+        <div class="wrap">
+          <button onClick={() => openModal("Бестиарий SRD")}>
+            Бестиарий SRD
+          </button>
         </div>
       )}
       <SearchBox />
@@ -2386,7 +2395,25 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {modal === "Структура сценария" ? (
+        {modal === "Бестиарий SRD" ? (
+          <CreatureLibrary
+            onCopy={(e) => {
+              const copy = copyMonster(e);
+              c.entries.push(copy);
+              visit(copy.id);
+              save();
+            }}
+            onJoin={(e) => {
+              battle((b) => {
+                const a = summon(b, e);
+                delete a.source;
+                a.side = "enemy";
+              });
+              right = true;
+              openModal();
+            }}
+          />
+        ) : modal === "Структура сценария" ? (
           <Tree />
         ) : modal === "Быстрая заметка" && n ? (
           <>

@@ -1391,3 +1391,28 @@ test("monster sheet: small screen and CR", async ({ page: p }) => {
   await click(p, "Проверки");
   await expect(p.locator(".sheet")).toContainText("Мастерство +4");
 });
+
+test("offline SRD preview, copy and independent summon", async ({
+  page: p,
+}) => {
+  await p.context().setOffline(true);
+  await click(p, "Энциклопедия");
+  await click(p, "Бестиарий SRD");
+  const d = p.getByRole("dialog");
+  await d.getByLabel("Опасность SRD").selectOption("1/4");
+  await d.getByLabel("Поиск в SRD").fill("скел");
+  await expect(d.locator("summary").first()).toContainText("Скелет");
+  await d.locator("summary").first().click();
+  await click(p, "В энциклопедию");
+  await click(p, "Атаки");
+  await click(p, "Бросить · Короткий меч");
+  await expect(p.locator(".sheet output")).toContainText("1d20+5");
+  await click(p, "К списку");
+  await click(p, "Бестиарий SRD");
+  await d.getByLabel("Поиск в SRD").fill("крыса");
+  await d.locator("summary").first().click();
+  await click(p, "Сразу в бой");
+  await expect(
+    p.locator(".actor").filter({ hasText: "Гигантская крыса" }),
+  ).toContainText("7 / 7");
+});

@@ -1,4 +1,4 @@
-import { sheetSchema, actionSummary } from "./sheet";
+import { sheetSchema, actionSummary, mechanics } from "./sheet";
 import { z } from "zod";
 export const id = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) =>
@@ -104,6 +104,15 @@ const actor = z.object({
   status: str,
   duration: num,
   source: z.string().optional(),
+  side: z.enum(["party", "enemy"]).optional(),
+  level: num.min(1).max(20).optional(),
+  xp: z.number().int().min(0).max(999999999).optional(),
+  initiativeBonus: num.optional(),
+  conSave: num.optional(),
+  attacks: sheetSchema.shape.attacks,
+  defenses: sheetSchema
+    .pick({ resistant: true, immune: true, vulnerable: true })
+    .optional(),
   actions: str.optional(),
   effects: z
     .array(z.object({ id: key, name: str, rounds: num.min(0) }))
@@ -130,6 +139,16 @@ export function summon(b: Battle, e: Entry) {
   const a = fighter(e.name, s?.init, s?.max, s?.ac);
   a.source = e.id;
   const profile = e.sheet;
+  if (profile) {
+    const m = mechanics(profile, e.type === "Существо");
+    a.initiativeBonus = m.init;
+    a.conSave = m.saves[2];
+    a.attacks = profile.attacks?.map((t) => ({ ...t }));
+    const { resistant, immune, vulnerable } = profile;
+    a.defenses = { resistant, immune, vulnerable };
+    a.level = profile.level;
+    a.xp = profile.xp;
+  }
   a.hp = Math.min(a.max, profile?.hp ?? a.max);
   a.temp = profile?.temp ?? 0;
   a.status = profile?.conditions ?? "";

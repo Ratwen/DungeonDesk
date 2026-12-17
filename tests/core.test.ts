@@ -48,7 +48,7 @@ test("version and quota errors", async () => {
   await expect(
     inspect(
       new Blob([
-        (await pack([demo()], []).text()).replace('"version":5', '"version":9'),
+        (await pack([demo()], []).text()).replace('"version":6', '"version":9'),
       ]),
     ),
   ).rejects.toThrow();
@@ -76,7 +76,7 @@ test("independent effects and legacy archives", async () => {
   for (let n = 0; n < 4; n++) turn(c.battle, 1);
   expect(a.effects.map((e) => e.rounds)).toEqual([2, 0]);
   const legacy = (await pack([demo()], []).text()).replace(
-    '"version":5',
+    '"version":6',
     '"version":1',
   );
   expect((await inspect(new Blob([legacy])))[0].c.name).toBe("Дарук");
@@ -228,8 +228,88 @@ test("sheet backups retain stats and summon independent actors, version 4 still 
   const legacy = demo();
   for (const record of legacy.entries) delete record.sheet;
   const old = (await pack([legacy], []).text()).replace(
-    '"version":5',
+    '"version":6',
     '"version":4',
+  );
+  expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
+});
+
+import { bestiary, copyMonster } from "../src/bestiary";
+import {
+  assemble,
+  budget,
+  factor,
+  initiative,
+  injure,
+  reward,
+  strike,
+} from "../src/tactics";
+test("SRD entries, attacks and detached copies", () => {
+  expect(bestiary.length).toBe(18);
+  for (const e of bestiary) {
+    const copy = copyMonster(e);
+    expect(copy.id).not.toBe(e.id);
+    expect(copy.sheet).not.toBe(e.sheet);
+    expect(sheetSchema.parse(copy.sheet).xp).toBeGreaterThan(0);
+    const target = summon(blank(), copy);
+    for (const a of copy.sheet!.attacks!)
+      expect(strike(a, target, 0, () => 20).critical).toBe(true);
+  }
+});
+test("mixed party budgets and missing costs", () => {
+  const hero = item("card", "Бард");
+  hero.sheet = { level: 5 };
+  const wolf = bestiary.find((x) => x.name === "Волк")!;
+  const groups = [
+    { entry: hero, count: 1, party: true },
+    { entry: wolf, count: 4, party: false },
+  ];
+  expect(budget(groups, 3, 1)).toMatchObject({
+    heroes: 4,
+    xp: 200,
+    foes: 4,
+    totals: [650, 975, 1400],
+    tier: 0,
+  });
+  expect(budget(groups.slice(1), 4, 1).tier).toBe(0);
+  expect(
+    budget([{ entry: item("card", "X"), count: 1, party: false }], 1, 1)
+      .missing,
+  ).toHaveLength(1);
+  hero.sheet.cr = "toString";
+  expect(reward(hero)).toBeUndefined();
+});
+test("critical dice, automatic miss, exact damage types and focus", () => {
+  const t = summon(blank(), bestiary.find((x) => x.name === "Скелет")!);
+  const a = t.attacks![0];
+  expect(factor(t, "Дробящий")).toBe(2);
+  expect(factor(t, "яд")).toBe(0);
+  expect(factor(t, "ядовитый")).toBe(1);
+  expect(strike({ ...a, bonus: 100 }, t, 0, () => 1).hit).toBe(false);
+  expect(
+    strike({ ...a, bonus: -100 }, t, 0, (s) => (s === 20 ? 20 : 4)),
+  ).toMatchObject({ damage: 11, critical: true });
+  expect(() => strike({ ...a, damage: "bad" }, t, 0)).toThrow();
+  t.focus = true;
+  t.temp = 8;
+  injure(t, 9, () => 7);
+  expect(t.focus).toBe(false);
+  expect(t.hp).toBe(12);
+});
+test("independent encounter snapshots, archive v6 and v5 import", async () => {
+  const c = demo();
+  c.battle = assemble([{ entry: bestiary[0], count: 2, party: false }], false);
+  const [a, b] = c.battle.actors;
+  a.attacks![0].name = "X";
+  expect(b.attacks![0].name).not.toBe("X");
+  initiative(c.battle, () => 10);
+  expect(a.init).toBe(13);
+  expect(c.battle.current).toBe(a.id);
+  const copy = (await inspect(await seal([c], [])))[0].c;
+  expect(copy.battle.actors[0].attacks![0].name).toBe("X");
+  const old = (await pack([demo()], []).text()).replace(
+    '"version":6',
+    '"version":5',
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
 });
