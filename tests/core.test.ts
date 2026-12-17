@@ -158,3 +158,20 @@ test("session panels survive backups and reject missing cues", async () => {
   e.activePanel = "lost";
   await expect(inspect(pack([c], []))).rejects.toThrow("панели");
 });
+
+import { BattleHistory } from "../src/memory";
+test("battle history bounds serialized snapshots and preserves the latest undo", () => {
+  const log = new BattleHistory(),
+    battle = demo().battle;
+  for (let i = 1; i <= 2000; i++) {
+    battle.round = i;
+    log.push(battle);
+  }
+  expect(log.length).toBe(30);
+  battle.round = 0;
+  expect(log.pop()?.round).toBe(2000);
+  log.trim(1);
+  expect(log.length).toBe(1);
+  expect(log.pop()?.round).toBe(1999);
+  expect(log.pop()).toBeUndefined();
+});

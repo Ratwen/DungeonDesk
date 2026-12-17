@@ -5,7 +5,7 @@ import { Pad } from "./Pad";
 import { android } from "./android";
 import { available, layerName, unlinkCue, withoutFile } from "./atmosphere";
 import { AudioLines } from "lucide-preact";
-import { smallMemory, setMemory } from "./memory";
+import { BattleHistory, smallMemory, setMemory } from "./memory";
 import { clearSamples } from "./atmosphere";
 import { Illustration, clearThumbnails } from "./images";
 import { Paged } from "./Paged";
@@ -122,7 +122,7 @@ let c: Campaign,
   offline = false;
 let quickId = "";
 let redraw = () => {},
-  history: Battle[] = [],
+  history = new BattleHistory(),
   expr = "1d20",
   mode = 0,
   amount = 1,
@@ -154,6 +154,8 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", background);
 window.addEventListener("desk-pause", background);
 window.addEventListener("desk-trim", () => {
+  history.trim(512 * 1024);
+  redraw();
   clearThumbnails();
   clearSamples();
 });
@@ -219,7 +221,7 @@ async function switchTo(next: Campaign) {
   c = next;
   mix = new Mixer(c, () => redraw(), fail);
   localStorage.setItem("current", c.id);
-  history = [];
+  history = new BattleHistory();
   activeActor = "";
   go(0);
 }
@@ -1002,8 +1004,7 @@ function SearchBox() {
 }
 function battle(fn: (b: Battle) => void) {
   const b = c.battle;
-  history.push(JSON.parse(JSON.stringify(b)));
-  if (history.length > 30) history.shift();
+  history.push(b);
   fn(b);
   c.battle.actors.sort((a, b) => b.init - a.init);
   save();
@@ -2064,6 +2065,7 @@ function Preferences() {
             checked={smallMemory}
             onChange={(e) => {
               setMemory(e.currentTarget.checked);
+              history.trim();
               clearThumbnails();
               clearSamples();
               redraw();

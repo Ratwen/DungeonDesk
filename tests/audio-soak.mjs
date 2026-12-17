@@ -1,6 +1,8 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+const duration = Number(process.env.DD_SOAK_SECONDS || 65);
+assert.ok(Number.isInteger(duration) && duration >= 10 && duration <= 14400);
 process.env.PORT = "4293";
 const { server } = await import("../serve.mjs");
 if (!server.listening) await once(server, "listening");
@@ -18,6 +20,19 @@ try {
       Context = window.AudioContext;
     window.players = [];
     window.meters = [];
+    window.sources = 0;
+    window.urls = new Set();
+    const make = URL.createObjectURL.bind(URL),
+      drop = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      const url = make(blob);
+      window.urls.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      window.urls.delete(url);
+      drop(url);
+    };
     window.Audio = class extends Base {
       constructor(src) {
         super(src);
@@ -25,11 +40,19 @@ try {
       }
     };
     window.AudioContext = class extends Context {
+      createBufferSource() {
+        const source = super.createBufferSource();
+        window.sources++;
+        source.addEventListener("ended", () => window.sources--, {
+          once: true,
+        });
+        return source;
+      }
       createGain() {
         const g = super.createGain(),
           a = this.createAnalyser();
         g.connect(a);
-        window.meters.push(a);
+        if (window.meters.length < 4) window.meters.push(a);
         return g;
       }
     };
@@ -43,7 +66,7 @@ try {
   await click("Настройки");
   assert.ok(await p.getByLabel(/Экономия памяти/).isChecked());
   await click("Музыка");
-  const a = Buffer.alloc(44 + 8000 * 2 * 100);
+  const a = Buffer.alloc(44 + 8000 * 2 * (duration + 45));
   a.write("RIFF");
   a.writeUInt32LE(a.length - 8, 4);
   a.write("WAVEfmt ", 8);
@@ -88,6 +111,8 @@ try {
     const state = await p.evaluate(() => ({
       time: window.players[0].currentTime,
       count: window.players.length,
+      urls: window.urls.size,
+      sources: window.sources,
       active: window.meters.slice(0, 4).filter((m) => {
         const a = new Float32Array(2048);
         m.getFloatTimeDomainData(a);
@@ -95,14 +120,17 @@ try {
       }).length,
     }));
     assert.equal(state.count, 1);
+    assert.equal(state.urls, 1);
+    assert.ok(state.sources >= 4 && state.sources <= 5);
     assert.ok(state.time > last + 1);
     assert.ok(state.active >= 3);
     last = state.time;
     samples++;
-  } while (Date.now() - started < 65000);
+  } while (Date.now() - started < duration * 1000);
   assert.deepEqual(errors, []);
   await click("Выключить все звуки");
   assert.ok(await p.evaluate(() => window.players[0].paused));
+  await p.waitForFunction(() => window.sources === 0 && window.urls.size === 0);
   console.log({ seconds: last, samples, errors });
 } finally {
   await b?.close();

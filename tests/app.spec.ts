@@ -1085,3 +1085,37 @@ test("Android cold start restores map, note and audio only after consent", async
   await p.goto(origin + "/index.html?restart=1");
   await saved(p);
 });
+
+test("Android workspace survives abrupt Chromium renderer loss without pagehide", async ({
+  context,
+}) => {
+  const origin = "https://appassets.androidplatform.net";
+  await context.route(origin + "/**", async (route) =>
+    route.fulfill({ path: "dist" + new URL(route.request().url()).pathname }),
+  );
+  const first = await context.newPage();
+  await first.goto(origin + "/index.html");
+  await saved(first);
+  await click(first, "Следующий ход");
+  await click(first, "Быстрая заметка");
+  await first.locator("textarea").fill("Договор с хранителем");
+  await saved(first);
+  await expect
+    .poll(() =>
+      first.evaluate(
+        () => JSON.parse(localStorage.getItem("desk.resume.v1") || "{}").note,
+      ),
+    )
+    .toBeTruthy();
+  const cd = await context.newCDPSession(first);
+  const crash = first.waitForEvent("crash");
+  void cd.send("Page.crash").catch(() => {});
+  await crash;
+  await first.close();
+  const fresh = await context.newPage();
+  await fresh.goto(origin + "/index.html");
+  await saved(fresh);
+  await expect(fresh.locator("textarea")).toHaveValue("Договор с хранителем");
+  await click(fresh, "Готово");
+  await fresh.close();
+});

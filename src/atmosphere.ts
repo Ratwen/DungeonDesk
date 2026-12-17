@@ -105,6 +105,13 @@ type Playing = Layer & {
 };
 let context: AudioContext | undefined;
 let worker: Worker | undefined;
+let idleTimer: number | undefined;
+function releaseWorker() {
+  clearTimeout(idleTimer);
+  if (loading.size) return;
+  worker?.terminate();
+  worker = undefined;
+}
 const cache = new Map<Tone, AudioBuffer>();
 const loading = new Map<
   Tone,
@@ -119,16 +126,14 @@ function complete(tone: Tone, audio: Float32Array) {
 }
 export function clearSamples() {
   cache.clear();
-  if (!loading.size) {
-    worker?.terminate();
-    worker = undefined;
-  }
+  releaseWorker();
 }
 const jobs = new Map<Tone, Promise<AudioBuffer>>();
 function sound(tone: Tone) {
   if (cache.has(tone)) return Promise.resolve(cache.get(tone)!);
   if (jobs.has(tone)) return jobs.get(tone)!;
   const job = new Promise<AudioBuffer>((resolve, reject) => {
+    clearTimeout(idleTimer);
     loading.set(tone, { resolve, reject });
     if (typeof Worker === "undefined") {
       complete(tone, renderTone(tone));
@@ -138,7 +143,13 @@ function sound(tone: Tone) {
       worker = new Worker(new URL("./synth.worker.ts", import.meta.url), {
         type: "module",
       });
-      worker.onmessage = (e) => complete(e.data.tone, e.data.audio);
+      worker.onmessage = (e) => {
+        try {
+          complete(e.data.tone, e.data.audio);
+        } catch (error) {
+          loading.get(e.data.tone)?.reject(error);
+        }
+      };
       worker.onerror = () => {
         for (const pending of loading.values())
           pending.reject(Error("Не удалось создать звук"));
@@ -151,6 +162,8 @@ function sound(tone: Tone) {
   }).finally(() => {
     jobs.delete(tone);
     loading.delete(tone);
+    if (worker && !loading.size)
+      idleTimer = window.setTimeout(releaseWorker, smallMemory ? 15000 : 60000);
   });
   jobs.set(tone, job);
   return job;
