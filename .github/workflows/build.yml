@@ -88,8 +88,10 @@ jobs:
           cp "signed/DungeonDesk-$v.apk" "$apk"
           echo "Verifying APK signature and package identity"
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$tools" verify --print-certs "$apk" > "$RUNNER_TEMP/cert"
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 7d021ac866ae7d16836e3b73d7c5ffc8ae6404d233a0b418c49f9d967331916e' "$RUNNER_TEMP/cert"
+          "$tools" verify --print-certs "$apk" | tee "$RUNNER_TEMP/cert"
+          # Build Tools 35 and 37 label the same certificate differently.
+          digest=$(awk '/^(Signer #1 |V3[.]0 Signer: )certificate SHA-256 digest: / {print $NF}' "$RUNNER_TEMP/cert")
+          [[ "$digest" == '7d021ac866ae7d16836e3b73d7c5ffc8ae6404d233a0b418c49f9d967331916e' ]]
           "$(dirname "$tools")/aapt" dump badging "$apk" > "$RUNNER_TEMP/manifest"
           grep '^package: name=.io.dungeondesk.app.' "$RUNNER_TEMP/manifest" | grep -F "versionName='$v'"
           unzip -q "packages/DungeonDesk-Web-$v.zip" -d "$RUNNER_TEMP/web"
