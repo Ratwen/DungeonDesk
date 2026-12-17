@@ -1,0 +1,266 @@
+.pad {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.pad-tabs,
+.pad-grid,
+.pad-picks {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pad-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  gap: 0;
+}
+.pad-tabs button {
+  border: 0;
+  background: none;
+  color: #b9b6b0;
+  border-radius: 0;
+  padding: 5px;
+}
+.pad-tabs [aria-pressed="true"] {
+  color: #e4c691;
+  box-shadow: inset 0 -2px #cba572;
+}
+.pad-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pad-picks button {
+  font-size: 14px;
+  padding: 7px 10px;
+}
+.pad-picks .lit,
+.own-pad [aria-pressed="true"] {
+  background: #393127;
+  color: #edce9c;
+  border-color: #967950;
+}
+.pad-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.pad-grid.cues {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pad .tile {
+  position: relative;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 91px;
+  background: #202226;
+  border-color: #393c41;
+  color: #ddd9d2;
+  overflow: hidden;
+  padding: 10px 4px;
+}
+.pad .tile svg {
+  width: 29px;
+  height: 29px;
+  color: var(--tone, #c7ae83);
+  stroke-width: 1.55;
+}
+.pad .tile b {
+  font-weight: 500;
+}
+.pad .forest {
+  --tone: #8cba96;
+}
+.pad .fire {
+  --tone: #de9864;
+}
+.pad .night {
+  --tone: #b0ade1;
+}
+.pad .river,
+.pad .rain {
+  --tone: #7baabd;
+}
+.pad .wind {
+  --tone: #99bfb9;
+}
+.tile .dot {
+  width: 7px;
+  height: 7px;
+  position: absolute;
+  left: 11px;
+  top: 11px;
+  background: #494a4d;
+  border-radius: 50%;
+}
+.tile small {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  color: #e3c18c;
+  font-size: 12px;
+}
+.pad .tile[aria-pressed="true"] {
+  background: #342d24;
+  box-shadow: inset 0 0 0 1px #947747;
+  border-color: #917347;
+  color: #ffe6bb;
+}
+.tile[aria-pressed="true"] .dot {
+  background: #e8bc78;
+}
+.pad .console {
+  padding: 10px 14px 14px;
+}
+.console h3 {
+  margin: 0;
+}
+.console > .row {
+  margin-bottom: 5px;
+}
+.layer,
+.pad-level {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid #ffffff0f;
+  min-height: 46px;
+}
+.layer b {
+  width: 23%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.layer input,
+.pad-level input {
+  flex: 1;
+  min-width: 35px;
+  padding: 0;
+}
+.layer small,
+.pad-level small {
+  width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.layer button {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+}
+.pad-level {
+  white-space: nowrap;
+  margin: 5px 0;
+  color: var(--gold);
+}
+.saved-pad {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.pad .mute {
+  align-self: flex-end;
+}
+.own-pad > button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.own-pad small {
+  margin-left: auto;
+}
+.pad.compact {
+  gap: 10px;
+}
+.compact .tile {
+  min-height: 78px;
+}
+.compact .tile small {
+  display: none;
+}
+section.pad-dialog {
+  width: min(94vw, 700px);
+}
+@media (max-width: 600px) {
+  .pad .tile small {
+    display: none;
+  }
+  .pad-grid {
+    gap: 6px;
+  }
+  .pad .tile {
+    min-height: 76px;
+    font-size: 13px;
+  }
+  .pad-tabs button,
+  .pad-picks button {
+    font-size: 13px;
+  }
+  @media (max-width: 350px) {
+    .pad.compact .pad-grid:not(.cues) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .pad .console {
+    padding: 9px;
+  }
+  .pad .wrap button {
+    flex: 1;
+  }
+  .layer {
+    gap: 5px;
+  }
+}
+.pad-count {
+  font-size: 12px;
+  color: var(--gold);
+}
+.track small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scene-sound {
+  background: #242426;
+  padding: 12px;
+}
+.scene-sound small {
+  margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .pad-count {
+    display: none;
+  }
+  .scene-sound .wrap button {
+    flex: 1;
+  }
+  .pad .row h2 {
+    font-size: 23px;
+  }
+  .pad .row button {
+    font-size: 13px;
+  }
+}
+
+.pad .session-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+.session-grid .tile,
+.session-grid .caption {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.session-grid .row button {
+  flex: 1;
+  padding: 4px;
+  min-width: 0;
+}
+.pad select {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 540px) {
+  .pad-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
