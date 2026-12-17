@@ -9,6 +9,7 @@ import {
   tracks,
   logNote,
 } from "./chronicle";
+import { ReminderList } from "./Consequences";
 import { Paged } from "./Paged";
 import "./journal.css";
 type Props = {
@@ -18,7 +19,7 @@ type Props = {
   quick: (type: string) => void;
   exportText: (text: string) => void;
 };
-export const pages = ["Хроника", "Задания", "Итоги"];
+export const pages = ["Хроника", "Задания", "Последствия", "Итоги"];
 export function Journal({
   c,
   save,
@@ -50,7 +51,10 @@ export function Journal({
           </button>
         ))}
       </div>
-      {tab !== "Задания" && (
+      {tab === "Последствия" && (
+        <ReminderList c={c} save={save} visit={visit} />
+      )}
+      {tab !== "Задания" && tab !== "Последствия" && (
         <label>
           Сессия журнала
           <select
@@ -111,6 +115,9 @@ export function Journal({
                 </small>
                 {e.name && !e.text.startsWith(e.name) && <b>{e.name}</b>}
                 <p>{e.text}</p>
+                {!!e.outcomes?.length && (
+                  <small>Последствия · {e.outcomes.length}</small>
+                )}
                 <button onClick={() => visit(e.id)}>Открыть запись</button>
               </article>
             )}

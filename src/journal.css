@@ -204,3 +204,23 @@ aside .battle-switch[aria-pressed="true"] {
     border: 0;
   }
 }
+
+.consequences {
+  margin: 10px 0;
+}
+.outcome {
+  padding: 10px 12px;
+  border-left: 3px solid var(--gold);
+  background: #191a1d;
+}
+.outcome small {
+  display: block;
+  margin: 6px 0;
+}
+.consequences article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.consequences button {
+  min-height: 44px;
+}

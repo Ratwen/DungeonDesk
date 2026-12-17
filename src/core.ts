@@ -24,7 +24,16 @@ export const phases = [
   "Выполнено",
   "Провалено",
 ] as const;
+const outcome = z.object({
+  id: key,
+  text: z.string().max(4000),
+  target: key.optional(),
+  state: z.enum(["waiting", "played", "cancelled"]),
+  event: key.optional(),
+});
+export type Outcome = z.infer<typeof outcome>;
 const entry = z.object({
+  outcomes: z.array(outcome).max(40).optional(),
   phase: z.enum(phases).optional(),
   nextStep: str.optional(),
   thread: key.optional(),

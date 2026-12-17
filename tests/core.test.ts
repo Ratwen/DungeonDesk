@@ -48,7 +48,7 @@ test("version and quota errors", async () => {
   await expect(
     inspect(
       new Blob([
-        (await pack([demo()], []).text()).replace('"version":7', '"version":9'),
+        (await pack([demo()], []).text()).replace('"version":8', '"version":9'),
       ]),
     ),
   ).rejects.toThrow();
@@ -76,7 +76,7 @@ test("independent effects and legacy archives", async () => {
   for (let n = 0; n < 4; n++) turn(c.battle, 1);
   expect(a.effects.map((e) => e.rounds)).toEqual([2, 0]);
   const legacy = (await pack([demo()], []).text()).replace(
-    '"version":7',
+    '"version":8',
     '"version":1',
   );
   expect((await inspect(new Blob([legacy])))[0].c.name).toBe("Дарук");
@@ -228,7 +228,7 @@ test("sheet backups retain stats and summon independent actors, version 4 still 
   const legacy = demo();
   for (const record of legacy.entries) delete record.sheet;
   const old = (await pack([legacy], []).text()).replace(
-    '"version":7',
+    '"version":8',
     '"version":4',
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
@@ -308,7 +308,7 @@ test("independent encounter snapshots, archive v6 and v5 import", async () => {
   const copy = (await inspect(await seal([c], [])))[0].c;
   expect(copy.battle.actors[0].attacks![0].name).toBe("X");
   const old = (await pack([demo()], []).text()).replace(
-    '"version":7',
+    '"version":8',
     '"version":5',
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
@@ -385,8 +385,46 @@ test("quest status changes follow the playing session and deleted links detach",
   detach(c.entries, new Set([line.id]));
   expect(q.thread).toBeUndefined();
   const legacy = (await pack([demo()], []).text()).replace(
-    '"version":7',
+    '"version":8',
     '"version":6',
   );
   expect((await inspect(new Blob([legacy])))[0].c.name).toBe("Дарук");
+});
+
+import { addOutcome, due, resolveOutcome } from "../src/outcomes";
+test("consequences trigger by linked card, session or scene and only played events enter recaps", async () => {
+  const c = demo(),
+    s = c.entries.find((e) => e.id === c.active)!,
+    note = logNote(c, "Решение", "Взяли печать");
+  const a = addOutcome(note),
+    b = addOutcome(note),
+    d = addOutcome(note);
+  a.text = "Начнётся обыск";
+  a.target = s.links[0];
+  b.text = "Закрыты ворота";
+  b.target = c.session;
+  d.text = "Засада на рынке";
+  d.target = c.entries.find((e) => e.name === "Рынок фонарей")!.id;
+  expect(due(c).map((x) => x.o)).toEqual([a, b]);
+  expect(summary(c, c.session)).not.toContain(a.text);
+  c.active = d.target;
+  expect(due(c).map((x) => x.o)).toEqual([b, d]);
+  resolveOutcome(c, note, d);
+  resolveOutcome(c, note, d);
+  expect(timeline(c, c.session).filter((x) => x.text === d.text)).toHaveLength(
+    1,
+  );
+  expect(summary(c, c.session)).toContain(d.text);
+  const restored = (await inspect(await seal([c], [])))[0].c;
+  expect(due(restored).map((x) => x.o.text)).toEqual([b.text]);
+  detach(c.entries, new Set([a.target!, d.event!]));
+  expect(d.event).toBeUndefined();
+  expect(a.target).toBeUndefined();
+  a.target = "invalid";
+  await expect(inspect(pack([c], []))).rejects.toThrow("ссылка последствия");
+  const old = (await pack([demo()], []).text()).replace(
+    '"version":8',
+    '"version":7',
+  );
+  expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
 });

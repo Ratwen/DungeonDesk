@@ -49,6 +49,10 @@ export function detach(entries: Entry[], ids: Set<string>) {
   for (const e of entries) {
     for (const key of ["thread", "sceneRef", "lastScene"] as const)
       if (e[key] && ids.has(e[key]!)) delete e[key];
+    for (const o of e.outcomes ?? []) {
+      if (o.target && ids.has(o.target)) delete o.target;
+      if (o.event && ids.has(o.event)) delete o.event;
+    }
     if (e.met) e.met = e.met.filter((id) => !ids.has(id));
   }
 }

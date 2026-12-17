@@ -5,6 +5,7 @@ import {
   resumeScene,
   tracks,
 } from "./chronicle";
+import { OutcomeEditor, ReminderList } from "./Consequences";
 import { Journal, TrackFields, pages as journalTabs } from "./Journal";
 import { AtHand, SceneList, LastTime } from "./Live";
 import { currentScene } from "./chronicle";
@@ -227,7 +228,8 @@ function openModal(m = "") {
     if (
       draft?.kind === "note" &&
       !draft.text.trim() &&
-      draft.name === "Быстрая заметка"
+      draft.name === "Быстрая заметка" &&
+      !draft.outcomes?.some((o) => o.text.trim())
     ) {
       c.entries = c.entries.filter((e) => e !== draft);
       save();
@@ -453,6 +455,9 @@ function Editor({ e }: { e: Entry }) {
           (v) => (e.sceneRef = v || undefined),
         )}
       {inputs({ text: "Описание · Markdown" })}
+      {note && (e.type === "Решение" || !!e.outcomes?.length) && (
+        <OutcomeEditor c={c} note={e} save={save} />
+      )}
       {tracks(e) && <TrackFields c={c} e={e} save={save} />}
       {note &&
         e.type === "Итоги сессии" &&
@@ -792,10 +797,13 @@ function Scenario() {
                   + Событие
                 </button>
                 <button onClick={() => quick("Решение")}>+ Решение</button>
-                {journalTabs.map((tab) => (
-                  <button onClick={() => openModal(tab)}>{tab}</button>
-                ))}
+                {journalTabs
+                  .filter((tab) => tab !== "Последствия")
+                  .map((tab) => (
+                    <button onClick={() => openModal(tab)}>{tab}</button>
+                  ))}
               </div>
+              <ReminderList key={e.id} c={c} save={save} visit={visit} live />
               <LastTime c={c} visit={visit} />
             </>
           )}
@@ -990,6 +998,9 @@ function Records() {
           <button onClick={() => visit(e.sceneRef!)}>
             К сцене · {by(e.sceneRef)?.name}
           </button>
+        )}
+        {!card && !modal && (e.type === "Решение" || !!e.outcomes?.length) && (
+          <OutcomeEditor c={c} note={e} save={save} />
         )}
         {tracks(e) && !modal && <TrackFields c={c} e={e} save={save} />}
         {e.type === "Итоги сессии" && e.nextStep && (
@@ -2706,12 +2717,10 @@ function Dialog() {
                 save();
               }}
             />
-            <button
-              class="primary"
-              onClick={() => {
-                openModal();
-              }}
-            >
+            {(n.type === "Решение" || !!n.outcomes?.length) && (
+              <OutcomeEditor c={c} note={n} save={save} />
+            )}
+            <button class="primary" onClick={() => openModal()}>
               Готово
             </button>
           </>

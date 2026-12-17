@@ -105,7 +105,7 @@ export async function seal(list: Campaign[], parts: Blob[]) {
 }
 export function pack(list: Campaign[], parts: Blob[], digest?: string) {
   const manifest = new Blob([
-    JSON.stringify({ format: "DungeonDesk", version: 7, list, digest }),
+    JSON.stringify({ format: "DungeonDesk", version: 8, list, digest }),
   ]);
   if (manifest.size > 16777216)
     throw Error(
@@ -197,7 +197,7 @@ export async function inspect(data: Blob) {
   const m = JSON.parse(await data.slice(8, len + 8).text());
   if (
     m.format !== "DungeonDesk" ||
-    ![1, 2, 3, 4, 5, 6, 7].includes(m.version) ||
+    ![1, 2, 3, 4, 5, 6, 7, 8].includes(m.version) ||
     !Array.isArray(m.list) ||
     !m.list.length ||
     m.list.length > 500
@@ -260,6 +260,22 @@ export async function inspect(data: Blob) {
     }
     const byId = new Map(c.entries.map((e) => [e.id, e.kind]));
     for (const e of c.entries) {
+      if (e.outcomes) {
+        if (
+          e.kind !== "note" ||
+          new Set(e.outcomes.map((o) => o.id)).size !== e.outcomes.length
+        )
+          throw Error("Повреждены последствия решения");
+        for (const o of e.outcomes)
+          if (
+            (o.target &&
+              !["scene", "session", "card"].includes(
+                byId.get(o.target) ?? "",
+              )) ||
+            (o.event && byId.get(o.event) !== "note")
+          )
+            throw Error("Повреждена ссылка последствия");
+      }
       const parent = (
         { scene: "session", session: "chapter", chapter: "arc" } as Record<
           string,

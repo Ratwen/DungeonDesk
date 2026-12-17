@@ -1717,3 +1717,44 @@ test("phone journal and scene tools work offline with touch", async ({
     await ctx.close();
   }
 });
+
+test("decision reminder stays private, can be cancelled, restored and played once offline", async ({
+  page: p,
+}) => {
+  await click(p, "+ Решение");
+  const d = p.getByRole("dialog");
+  await d.getByPlaceholder("Запишите мысль…").fill("Взяли печать");
+  await click(p, "+ Последствие");
+  await d.getByLabel("Последствие 1").fill("Дозорный устроит обыск");
+  await d
+    .getByRole("combobox", { name: "Когда напомнить" })
+    .selectOption({ label: "Врата Дарука / Рынок фонарей" });
+  await click(p, "Готово");
+  await expect(
+    p.locator("summary").filter({ hasText: "Последствия решений" }),
+  ).toHaveCount(0);
+  await click(p, "Следующая сцена");
+  await saved(p);
+  await p.context().setOffline(true);
+  await p.reload();
+  await saved(p);
+  await expect(
+    p.getByText("Дозорный устроит обыск", { exact: true }),
+  ).toBeHidden();
+  await p.locator("summary").filter({ hasText: "Последствия решений" }).click();
+  await click(p, "Отменить");
+  await click(p, "Хроника");
+  await d.getByRole("button", { name: "Последствия" }).click();
+  await d.getByLabel("Состояние последствия").selectOption("cancelled");
+  await click(p, "Вернуть");
+  await d.getByLabel("Состояние последствия").selectOption("waiting");
+  await d.getByRole("button", { name: "Сыграно" }).click();
+  await d.getByRole("button", { name: "Итоги" }).click();
+  await expect(d.getByLabel("Как прошла игра")).toHaveValue(
+    /Событие · Рынок фонарей · Дозорный устроит обыск/,
+  );
+  await click(p, "Закрыть");
+  await expect(
+    p.locator("summary").filter({ hasText: "Последствия решений" }),
+  ).toHaveCount(0);
+});
