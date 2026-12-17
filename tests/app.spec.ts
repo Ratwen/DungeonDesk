@@ -1151,3 +1151,56 @@ test("map overview navigation, pin visibility and high zoom region", async ({
   await click(p, "Сброс");
   await expect(p.locator(".map-region")).toHaveCount(0);
 });
+
+test("scheduled full backups rotate and restore media into a separate campaign", async ({
+  page: p,
+}) => {
+  await p.clock.install();
+  await p.reload();
+  await saved(p);
+  await click(p, "Карты");
+  await p.locator("input[type=file]").setInputFiles("public/icon-512.png");
+  await p.locator(".record").waitFor();
+  await click(p, "Кампании");
+  await p.clock.fastForward(61000);
+  await expect(button(p, "Открыть копию")).toHaveCount(1);
+  for (let i = 0; i < 3; i++) {
+    await p.getByLabel("Название кампании", { exact: true }).fill("Игра " + i);
+    await saved(p);
+    await p.clock.fastForward(16 * 60000);
+    await expect(p.locator(".saved-pad b").first()).toHaveText("Игра " + i);
+  }
+  await expect(button(p, "Открыть копию")).toHaveCount(3);
+  await p.reload();
+  await saved(p);
+  await click(p, "Кампании");
+  promptNext(p, "");
+  await button(p, "Открыть копию").last().click();
+  await expect(p.locator(".selector").first().locator("option")).toHaveCount(3);
+  await click(p, "Карты");
+  await p.locator(".thumb img").waitFor();
+});
+
+test("failed rotation keeps the previous three backups", async ({
+  page: p,
+}) => {
+  await click(p, "Кампании");
+  for (let n = 1; n <= 3; n++) {
+    await click(p, "Создать копию сейчас");
+    await expect(button(p, "Скачать копию")).toHaveCount(n);
+  }
+  await p.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args: Parameters<typeof add>) {
+      if (this.name === "snapshots")
+        throw new DOMException("QuotaExceededError", "QuotaExceededError");
+      return add.apply(this, args);
+    };
+  });
+  await click(p, "Создать копию сейчас");
+  await expect(p.getByRole("alert")).toContainText("Недостаточно места");
+  await p.reload();
+  await saved(p);
+  await click(p, "Кампании");
+  await expect(button(p, "Скачать копию")).toHaveCount(3);
+});

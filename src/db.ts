@@ -2,7 +2,17 @@ import { android, exportAndroid } from "./android";
 import { beds, cues } from "./synthesis";
 import Dexie, { type Table } from "dexie";
 import { schema, id, type Campaign, type Asset } from "./core";
+export type Snapshot = {
+  id: string;
+  campaign: string;
+  name: string;
+  created: number;
+  data: Blob;
+};
+export type Staged = { slot: string; token: string; name: string; data: Blob };
 export const db = new Dexie("DungeonDesk") as Dexie & {
+  snapshots: Table<Snapshot, string>;
+  staged: Table<Staged, string>;
   previews: Table<
     {
       campaign: string;
@@ -32,6 +42,7 @@ db.version(2)
 db.version(3).stores({
   previews: "[campaign+id+limit],campaign,[campaign+id],created",
 });
+db.version(4).stores({ snapshots: "id,campaign,created", staged: "slot" });
 // Derived images are disposable. A failed cache write must never block the map.
 export async function cachePreview(
   campaign: string,

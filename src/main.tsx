@@ -1,3 +1,4 @@
+import { forgetMarker, edited, Snapshots, startSnapshots } from "./snapshots";
 import { checkpoint, recover } from "./recovery";
 import { touchRange } from "./touch";
 import { cues } from "./synthesis";
@@ -174,6 +175,7 @@ function save() {
   pending = pending.then(async () => {
     try {
       await db.campaigns.put(target);
+      edited(target.id);
       dirty = false;
     } catch (e) {
       dirty = true;
@@ -228,6 +230,7 @@ async function switchTo(next: Campaign) {
 async function addCampaign(next: Campaign) {
   await db.campaigns.add(next);
   all.push(next);
+  edited(next.id);
   await switchTo(next);
 }
 const by = (k: string) => c.entries.find((e) => e.id === k);
@@ -1398,6 +1401,7 @@ async function upload(file: File, kind: string) {
     await db.campaigns.update(target.id, { files: next });
   });
   target.files = next;
+  edited(target.id);
   redraw();
 }
 let imports = Promise.resolve();
@@ -1887,6 +1891,7 @@ async function erase() {
     await db.campaigns.delete(target.id);
     if (all.length === 1) await db.campaigns.add(next[0]);
   });
+  forgetMarker(target.id);
   all = next;
   await switchTo(all[0]);
 }
@@ -1957,6 +1962,17 @@ function Campaigns() {
         </div>
       </article>
       <Copies />
+      <Snapshots
+        campaign={c.id}
+        report={fail}
+        flush={async () => {
+          await pending;
+          if (dirty) throw Error("Сначала сохраните изменения");
+        }}
+        open={async (s) => {
+          await upload(new File([s.data], s.name + ".ddesk"), "backup");
+        }}
+      />
     </>
   );
 }
@@ -2506,6 +2522,7 @@ async function boot() {
     }
     window.setInterval(remember, 5000);
   }
+  startSnapshots(() => all.map((c) => c.id), fail);
   render(<App />, root);
   if (android) {
     offline = true;
