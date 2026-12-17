@@ -13,6 +13,7 @@ import { clearSamples } from "./atmosphere";
 import { Illustration, clearThumbnails } from "./images";
 import { Paged } from "./Paged";
 import "./compat";
+import { Builder } from "./Builder";
 import { Library as CreatureLibrary } from "./Library";
 import { copyMonster } from "./bestiary";
 import { SheetPanel } from "./SheetPanel";
@@ -996,6 +997,9 @@ function Records() {
       )}
       {card && (
         <div class="wrap">
+          <button onClick={() => openModal("Конструктор столкновений")}>
+            Собрать столкновение
+          </button>
           <button onClick={() => openModal("Бестиарий SRD")}>
             Бестиарий SRD
           </button>
@@ -1369,6 +1373,12 @@ function Combat() {
 function BattleTools() {
   return (
     <>
+      <button
+        class="primary"
+        onClick={() => openModal("Конструктор столкновений")}
+      >
+        Собрать столкновение
+      </button>
       <button
         onClick={() => {
           const name = prompt("Имя шаблона");
@@ -2395,7 +2405,29 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {modal === "Бестиарий SRD" ? (
+        {modal === "Конструктор столкновений" ? (
+          <Builder
+            entries={c.entries}
+            onFinish={(encounter, name) => {
+              if (name) {
+                c.templates.push({ id: id(), name, battle: encounter });
+                save();
+                openModal("Управление боем");
+                return;
+              }
+              if (
+                c.battle.actors.length &&
+                !confirm(
+                  "Заменить текущий бой новым? Изменение можно отменить в трекере.",
+                )
+              )
+                return;
+              battle(() => (c.battle = encounter));
+              right = true;
+              openModal();
+            }}
+          />
+        ) : modal === "Бестиарий SRD" ? (
           <CreatureLibrary
             onCopy={(e) => {
               const copy = copyMonster(e);

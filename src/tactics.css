@@ -39,3 +39,33 @@
 .tactics p {
   margin: 6px 0;
 }
+
+.tactics button[aria-pressed="true"] {
+  color: #171618;
+  background: var(--gold);
+}
+.tactics .candidate {
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+}
+.tactics .grow {
+  flex: 1;
+}
+.tactics .estimate .wrap {
+  margin: 8px 0;
+}
+.tactics .estimate button {
+  padding: 6px;
+  flex: auto;
+  font-size: 14px;
+}
+.tactics .estimate output {
+  font-weight: bold;
+}
+.tactics .row button {
+  flex-shrink: 0;
+}
+.tactics .row select {
+  flex: 1;
+}

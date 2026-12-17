@@ -1416,3 +1416,50 @@ test("offline SRD preview, copy and independent summon", async ({
     p.locator(".actor").filter({ hasText: "Гигантская крыса" }),
   ).toContainText("7 / 7");
 });
+
+test("builder estimates XP, saves an independent encounter and supports undo", async ({
+  page: p,
+}) => {
+  await click(p, "Управление боем");
+  await click(p, "Собрать столкновение");
+  const d = p.getByRole("dialog");
+  await p.getByLabel("Поиск противника").fill("Волк");
+  await click(p, "Добавить · Волк");
+  await click(p, "Ещё · Волк");
+  await expect(d.locator("output")).toContainText("Осталось 200 XP");
+  await click(p, "Добавить · Лютый волк");
+  await expect(d.locator("output")).toContainText("Умеренная");
+  await d.getByLabel("Бросить инициативу при сборке").uncheck();
+  await d.getByLabel("Название столкновения").fill("Волчья тропа");
+  await click(p, "В шаблоны");
+  await expect(p.locator(".actor")).toHaveCount(4);
+  await click(p, "Волчья тропа");
+  await expect(p.locator(".actor")).toHaveCount(3);
+  await expect(p.locator(".actor.current")).toContainText("Волк");
+  await click(p, "Урон Волк 2");
+  await expect(p.locator(".actor").nth(1)).toContainText("10 / 11");
+  await click(p, "Управление боем");
+  await click(p, "Волчья тропа");
+  await expect(p.locator(".actor").nth(1)).toContainText("11 / 11");
+  await p.getByTitle("Отменить", { exact: true }).click();
+  await expect(p.locator(".actor").nth(1)).toContainText("10 / 11");
+});
+test("builder on a narrow screen, campaign foes and cancellation", async ({
+  page: p,
+}) => {
+  await click(p, "Энциклопедия");
+  await click(p, "Собрать столкновение");
+  await p.setViewportSize({ width: 375, height: 720 });
+  const d = p.getByRole("dialog");
+  await click(p, "Кампания");
+  await click(p, "Добавить · Мэй Лин");
+  expect(
+    await d.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  p.once("dialog", (x) => x.dismiss());
+  await click(p, "Начать столкновение");
+  await expect(d).toBeVisible();
+  p.once("dialog", (x) => x.accept());
+  await click(p, "Начать столкновение");
+  await expect(p.locator(".actor")).toHaveCount(1);
+});
