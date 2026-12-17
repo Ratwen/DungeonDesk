@@ -1,3 +1,4 @@
+import { checkpoint, recover } from "./recovery";
 import { touchRange } from "./touch";
 import { cues } from "./synthesis";
 import { Pad } from "./Pad";
@@ -131,7 +132,18 @@ let redraw = () => {},
 document.addEventListener("pointerdown", touchRange);
 let pauseHidden =
   (localStorage.getItem("pauseHidden") ?? (android ? "yes" : "no")) === "yes";
+function remember() {
+  if (android && mix)
+    checkpoint(
+      mix,
+      page,
+      fileId,
+      selected,
+      modal === "Быстрая заметка" ? quickId : "",
+    );
+}
 function background() {
+  remember();
   clearThumbnails();
   if (pauseHidden) mix?.park();
   if (smallMemory) clearSamples();
@@ -2255,7 +2267,7 @@ function ReturnAudio() {
   return (
     <div class="shade resume-audio">
       <section role="dialog" aria-modal="true" aria-label="Звук на паузе">
-        <h2>Звук на паузе</h2>
+        <h2>{mix.parked?.cold ? "Сессия восстановлена" : "Звук на паузе"}</h2>
         <p>
           {mix.parked?.channels.includes(0)
             ? "Трек продолжится с места остановки. "
@@ -2279,6 +2291,10 @@ function ReturnAudio() {
 function App() {
   const [, force] = useState(0);
   redraw = () => force((n) => n + 1);
+  useEffect(() => {
+    remember();
+  });
+
   const View = [
     Scenario,
     Records,
@@ -2475,6 +2491,19 @@ async function boot() {
   await switchTo(
     all.find((r) => r.id === localStorage.getItem("current")) || all[0],
   );
+  if (android) {
+    const restored = recover(mix);
+    if (restored) {
+      page = restored.page;
+      selected = restored.selected;
+      fileId = restored.fileId;
+      if (restored.note) {
+        quickId = restored.note;
+        modal = "Быстрая заметка";
+      }
+    }
+    window.setInterval(remember, 5000);
+  }
   render(<App />, root);
   if (android) {
     offline = true;

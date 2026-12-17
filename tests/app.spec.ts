@@ -1030,3 +1030,58 @@ test("large JPEG: reuse bounded copies, change detail and clear cache", async ({
     buffer.length,
   );
 });
+
+test("Android cold start restores map, note and audio only after consent", async ({
+  page: p,
+}) => {
+  const origin = "https://appassets.androidplatform.net";
+  await p.route(origin + "/**", async (route) =>
+    route.fulfill({ path: "dist" + new URL(route.request().url()).pathname }),
+  );
+  await observeAudio(p);
+  await p.goto(origin + "/index.html");
+  await saved(p);
+  await click(p, "Музыка");
+  await p
+    .locator("input[type=file]")
+    .setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: wav() });
+  await p
+    .locator("main")
+    .getByRole("button", { name: "Музыка", exact: true })
+    .click();
+  const time = () =>
+    p.evaluate(() => Reflect.get(window, "media")[0]?.currentTime ?? 0);
+  await click(p, "Саундпад");
+  await click(p, "Лес");
+  await click(p, "Карты");
+  await p.locator("input[type=file]").setInputFiles("public/icon-512.png");
+  await p.locator(".record").click();
+  await expect(button(p, "Детали")).toBeEnabled();
+  await click(p, "+");
+  await click(p, "Быстрая заметка");
+  await p.locator("textarea").fill("Тайник у ворот");
+  await saved(p);
+  await expect.poll(time).toBeGreaterThan(1.05);
+  await p.evaluate(() => window.dispatchEvent(new Event("desk-pause")));
+  await p.reload();
+  await saved(p);
+  await expect(p.getByText("Сессия восстановлена")).toBeVisible();
+  await expect(p.locator(".atlas>div")).toHaveCSS("transform", /matrix\(1.25,/);
+  expect(await time()).toBe(0);
+  expect(await signal(p)).toBe(0);
+  await click(p, "Продолжить звук");
+  await expect.poll(time).toBeGreaterThan(1);
+  await expect.poll(() => signal(p)).toBeGreaterThan(0);
+  await expect(p.locator("textarea")).toHaveValue("Тайник у ворот");
+  await click(p, "Готово");
+  await click(p, "Выключить все звуки");
+  await p.reload();
+  await saved(p);
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await p.evaluate(() => {
+    localStorage.setItem("desk.resume.v1", "{broken");
+    window.stop();
+  });
+  await p.goto(origin + "/index.html?restart=1");
+  await saved(p);
+});

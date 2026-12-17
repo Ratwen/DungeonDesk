@@ -89,7 +89,11 @@ export class Mixer {
     this.slots[i] = undefined;
     this.redraw();
   }
-  parked?: { layers: Layer[]; channels: number[] };
+  parked?: {
+    layers: Layer[];
+    channels: number[];
+    cold?: { channel: number; key: string; time: number }[];
+  };
   park() {
     if (this.parked) return;
     const layers = this.env.snapshot();
@@ -114,6 +118,12 @@ export class Mixer {
     const paused = this.parked;
     if (!paused) return;
     this.parked = undefined;
+    if (paused.cold) {
+      this.env.apply(paused.layers);
+      for (const f of paused.cold) void this.play(f.channel, f.key, f.time);
+      this.redraw();
+      return;
+    }
     for (const i of paused.channels) {
       const v = this.slots[i];
       if (!v) continue;
@@ -137,7 +147,7 @@ export class Mixer {
     this.env.clear();
     for (let i = 0; i < 3; i++) this.stop(i);
   }
-  async play(i: number, key: string) {
+  async play(i: number, key: string, offset = 0) {
     if (i === 2) this.env.stopCue();
     if (i === 1 && key) this.env.apply([]);
     if (!key) return this.stop(i, true);
@@ -150,6 +160,7 @@ export class Mixer {
       const el = new Audio(URL.createObjectURL(data)),
         v = { el, key, gain: i === 2 ? 1 : 0 };
       this.slots[i] = v;
+      if (offset > 0) el.currentTime = offset;
       el.loop = i === 1 || (!i && this.repeat === 2);
       el.onended = () => {
         if (!i) this.next(1, true);

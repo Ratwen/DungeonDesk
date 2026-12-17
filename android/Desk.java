@@ -40,6 +40,20 @@ public final class Desk extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (port != null) { port.close(); port = null; }
+                ((android.view.ViewGroup)view.getParent()).removeView(view);
+                web = null;
+                view.destroy();
+                if (!isFinishing() && !isDestroyed()) {
+                    new AlertDialog.Builder(Desk.this)
+                        .setMessage("Android остановил экран. Открыть последнюю сохранённую сессию?")
+                        .setCancelable(false)
+                        .setPositiveButton("Открыть", (d, i) -> recreate())
+                        .setNegativeButton("Закрыть", (d, i) -> finish()).show();
+                }
+                return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
                 return true;
             }
@@ -146,6 +160,7 @@ public final class Desk extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (web == null) { finish(); return; }
         web.evaluateJavascript("!!document.querySelector('[role=dialog]')", open -> {
             if ("true".equals(open))
                 web.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))", null);
@@ -154,8 +169,8 @@ public final class Desk extends Activity {
         });
     }
     @Override protected void onPause() {
-        web.evaluateJavascript("window.dispatchEvent(new Event('desk-pause'))", null);
-        web.onPause();
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('desk-pause'))", null);
+        if (web != null) web.onPause();
         super.onPause();
     }
     @Override public void onTrimMemory(int level) {
@@ -163,12 +178,12 @@ public final class Desk extends Activity {
         if (web != null && !isDestroyed() && level >= TRIM_MEMORY_RUNNING_LOW)
             web.evaluateJavascript("window.dispatchEvent(new Event('desk-trim'))", null);
     }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
     @Override protected void onDestroy() {
         if (port != null) { port.close(); port = null; }
         io.execute(() -> { try { closeFile(); } catch (IOException ignored) {} });
         io.shutdown();
-        web.destroy();
+        if (web != null) web.destroy();
         super.onDestroy();
     }
 }
