@@ -1,5 +1,5 @@
 import { dateLabel } from "./world";
-import { item, type Campaign, type Entry } from "./core";
+import { id, item, type Campaign, type Entry } from "./core";
 export const tracks = (e: Entry) =>
   e.kind === "note" && (e.type === "Задача" || e.type === "Сюжетная линия");
 export const activeTrack = (e: Entry) =>
@@ -150,4 +150,36 @@ export function saveRecap(
   n.date = new Date().toISOString();
   if (!previous) c.entries.push(n);
   return n;
+}
+
+export function setRelation(
+  c: Campaign,
+  data: Omit<import("./core").Relation, "id">,
+) {
+  const rows = (c.relations ??= []);
+  const prev = rows.find((r) => r.from === data.from && r.to === data.to);
+  if (prev?.attitude === data.attitude && prev.note === data.note) return;
+  const from = c.entries.find((e) => e.id === data.from && e.kind === "card"),
+    to = c.entries.find((e) => e.id === data.to && e.kind === "card");
+  if (
+    !from ||
+    (data.to && !to) ||
+    from === to ||
+    (!prev && rows.length >= 5000)
+  )
+    throw Error("Проверьте участников и лимит связей");
+  const event = logNote(
+    c,
+    "Событие",
+    from.name.slice(0, 120) +
+      " → " +
+      (to?.name.slice(0, 120) ?? "Группа игроков") +
+      " · " +
+      (prev ? prev.attitude + " → " : "") +
+      data.attitude +
+      (data.note ? "\n" + data.note : ""),
+  );
+  event.links = to ? [from.id, to.id] : [from.id];
+  if (prev) Object.assign(prev, data);
+  else rows.push({ ...data, id: id() });
 }

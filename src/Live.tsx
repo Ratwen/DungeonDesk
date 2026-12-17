@@ -1,3 +1,4 @@
+import { Bonds } from "./Relations";
 import type { Campaign, Entry } from "./core";
 import { activeTrack, timeline } from "./chronicle";
 import { Markdown } from "./markdown";
@@ -60,6 +61,7 @@ export function AtHand({ c, scene, visit, save, open }: LiveProps) {
                     .filter(Boolean)
                     .join(" · ")}
                 </small>
+                <Bonds c={c} actor={e.id} compact />
                 {e.sheet?.goal && <p>Цель · {e.sheet.goal}</p>}
               </div>
             );

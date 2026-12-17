@@ -503,3 +503,23 @@ test("world dates and deadlines survive archives and skip elapsed years", async 
   );
   expect((await inspect(new Blob([old])))[0].c.world).toBeUndefined();
 });
+
+import { setRelation } from "../src/chronicle";
+test("directional relationships, change history and archive validation", async () => {
+  const c = demo(),
+    [a, b] = c.entries.filter((e) => e.kind === "card");
+  b.type = "Фракция";
+  setRelation(c, { from: a.id, to: b.id, attitude: "Членство", note: "" });
+  setRelation(c, { from: b.id, to: a.id, attitude: "Доверие", note: "" });
+  setRelation(c, {
+    from: b.id,
+    to: a.id,
+    attitude: "Недоверие",
+    note: "Подозрение",
+  });
+  expect(c.relations).toHaveLength(2);
+  expect(c.entries[c.entries.length - 1].text).toContain("Доверие → Недоверие");
+  expect((await inspect(pack([c], [])))[0].c.relations).toEqual(c.relations);
+  c.relations![0].to = a.id;
+  await expect(inspect(pack([c], []))).rejects.toThrow("связь");
+});

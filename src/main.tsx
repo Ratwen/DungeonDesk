@@ -7,6 +7,7 @@ import {
 } from "./chronicle";
 import { ImprovPanel } from "./ImprovPanel";
 import { OutcomeEditor, ReminderList } from "./Consequences";
+import { Relations, Bonds } from "./Relations";
 import { Calendar, CalendarButton } from "./Calendar";
 import { Journal, TrackFields, pages as journalTabs } from "./Journal";
 import { AtHand, SceneList, LastTime } from "./Live";
@@ -385,6 +386,10 @@ function remove(e: Entry) {
       if (ids.has(r.parent) && r.kind !== "note") ids.add(r.id);
   c.entries = c.entries.filter((r) => !ids.has(r.id));
   detach(c.entries, ids);
+  if (c.relations)
+    c.relations = c.relations.filter(
+      (r) => !ids.has(r.from) && (!r.to || !ids.has(r.to)),
+    );
   for (const r of c.entries) r.links = r.links.filter((k) => !ids.has(k));
   for (const f of c.files) {
     if (ids.has(f.session)) f.session = "";
@@ -998,6 +1003,12 @@ function Records() {
           <button onClick={() => go(0)}>Вернуться к сцене</button>
         )}
         <h1>{e.name}</h1>
+        {card && (
+          <>
+            <button onClick={() => openModal("Отношения")}>Отношения</button>
+            <Bonds c={c} actor={e.id} />
+          </>
+        )}
         <small>
           {e.type} · {e.tags} {by(e.parent)?.name}
         </small>
@@ -1081,6 +1092,9 @@ function Records() {
     <>
       <div class="wrap">
         <h2>{ru.nav[page]}</h2>
+        {card && (
+          <button onClick={() => openModal("Отношения")}>Отношения</button>
+        )}
         <button onClick={() => openModal("Импровизация")}>Импровизация</button>
         <button
           class="primary"
@@ -2643,7 +2657,9 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {modal === "Календарь" ? (
+        {modal === "Отношения" ? (
+          <Relations c={c} save={save} initial={selected} />
+        ) : modal === "Календарь" ? (
           <Calendar c={c} save={save} visit={visit} />
         ) : modal === "Импровизация" ? (
           <ImprovPanel c={c} save={save} visit={visit} />

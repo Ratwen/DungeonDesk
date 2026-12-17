@@ -276,7 +276,25 @@ const file = z.object({
 });
 export type Asset = z.infer<typeof file>;
 const volume = z.array(z.number().min(0).max(1)).length(4);
+export const attitudes = [
+  "Нейтралитет",
+  "Недоверие",
+  "Вражда",
+  "Доверие",
+  "Союз",
+  "Членство",
+  "Долг",
+] as const;
+const relation = z.object({
+  id: key,
+  from: key,
+  to: key.optional(),
+  attitude: z.enum(attitudes),
+  note: z.string().max(500),
+});
+export type Relation = z.infer<typeof relation>;
 export const schema = z.object({
+  relations: z.array(relation).max(5000).optional(),
   world: worldSchema.optional(),
   id: key,
   name: str.min(1),

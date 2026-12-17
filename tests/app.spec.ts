@@ -1875,3 +1875,23 @@ test("world calendar reminders and chronicle", async ({ page: p }) => {
     p.getByRole("dialog").getByText("День ветра").first(),
   ).toBeVisible();
 });
+
+test("world relationships with party persist", async ({ page: p }) => {
+  await click(p, "Энциклопедия");
+  await click(p, "Отношения");
+  const d = p.getByRole("dialog");
+  await d
+    .getByRole("combobox", { name: "Отношение", exact: true })
+    .selectOption("Союз");
+  await d.getByLabel("Причина или обязательство").fill("Спасли брата");
+  await click(p, "Сохранить связь");
+  await click(p, "Закрыть");
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await click(p, "Энциклопедия");
+  await click(p, "Отношения");
+  await expect(
+    d.getByText(/Группа игроков · Союз · Спасли брата/),
+  ).toBeVisible();
+});

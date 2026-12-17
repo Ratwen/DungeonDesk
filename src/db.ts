@@ -215,9 +215,25 @@ export async function inspect(data: Blob) {
       c.atmospheres || [],
       c.templates,
       c.world?.events ?? [],
+      c.relations ?? [],
     ])
       if (new Set(rows.map((r) => r.id)).size !== rows.length)
         throw Error("Повтор идентификатора");
+    const cards = new Set(
+      c.entries.filter((e) => e.kind === "card").map((e) => e.id),
+    );
+    const pairs = new Set<string>();
+    for (const r of c.relations ?? []) {
+      const pair = r.from + ":" + (r.to ?? "");
+      if (
+        !cards.has(r.from) ||
+        (r.to && !cards.has(r.to)) ||
+        r.from === r.to ||
+        pairs.has(pair)
+      )
+        throw Error("Некорректная связь");
+      pairs.add(pair);
+    }
     const filesById = new Map(c.files.map((f) => [f.id, f]));
     for (const a of [...(c.atmospheres || []), ...c.presets]) {
       const layers = a.layers || [];
