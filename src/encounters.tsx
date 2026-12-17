@@ -11,7 +11,11 @@ export function CreatureEditor({
   const stats = entry.stats ?? { max: 10, ac: 12, init: 10, actions: "" };
   return (
     <fieldset>
-      <legend>Бестиарий · параметры боя</legend>
+      <legend>Параметры боя</legend>
+      <small>
+        Инициатива задаёт готовое значение для порядка ходов. Бонус к броску
+        указывается отдельно в профиле.
+      </small>
       <div class="grid">
         {(["max", "ac", "init"] as const).map((key, i) => (
           <label>
@@ -27,6 +31,8 @@ export function CreatureEditor({
                   +el.min,
                   Math.min(+el.max, Math.trunc(+el.value)),
                 );
+                if (entry.sheet?.hp !== undefined)
+                  entry.sheet.hp = Math.min(stats.max, entry.sheet.hp);
                 entry.stats = stats;
                 save();
               }}

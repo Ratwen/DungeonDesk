@@ -1287,3 +1287,107 @@ test("clear dice input separately from the durable roll log", async ({
   await expect(p.locator(".roll-log p")).toHaveCount(0);
   await expect(button(p, "Очистить историю бросков")).toBeDisabled();
 });
+
+test("hero sheet: expertise, attacks, slots and persistence", async ({
+  page: p,
+}) => {
+  await click(p, "Энциклопедия");
+  await click(p, "Герои");
+  promptNext(p, "Лис");
+  await click(p, "Создать");
+  await click(p, "Изменить");
+  const dialog = p.getByRole("dialog"),
+    tab = (name: string) =>
+      dialog.getByRole("button", { name, exact: true }).click();
+  const field = (name: string) => dialog.getByLabel(name, { exact: true });
+  await field("Уровень").fill("5");
+  await tab("Проверки");
+  await field("Значение · Ловкость").fill("16");
+  await field("Владение · Скрытность").selectOption("2");
+  await field("Итог · Атлетика").fill("-1");
+  await tab("Защита");
+  await field("Текущие HP").fill("7");
+  await field("Временные HP").fill("3");
+  await tab("Атаки");
+  await tab("Добавить атаку");
+  await field("Название атаки").fill("Клинок");
+  await field("Бонус атаки").fill("6");
+  await field("Урон · формула").fill("1d6+3");
+  await tab("Магия");
+  await dialog
+    .getByRole("combobox", { name: "Базовая характеристика" })
+    .selectOption("1");
+  await field("Всего · Ячейки 1").fill("3");
+  await tab("Добавить заклинание");
+  await field("Заклинание").fill("Свет луны");
+  await tab("Запасы");
+  await tab("Добавить ресурс");
+  await field("Название ресурса").fill("Искры");
+  await tab("Отыгрыш");
+  await field("Секрет мастера").fill("Королевский агент");
+  await click(p, "Закрыть");
+  await expect(p.locator("main")).toContainText("7 / 10 +3");
+  await click(p, "Проверки");
+  await click(p, "Бросить · Скрытность");
+  await expect(p.locator(".sheet output")).toContainText(
+    "Лис · Скрытность · 1d20+9",
+  );
+  await click(p, "Бросить · Атлетика");
+  await expect(p.locator(".sheet output")).toContainText("1d20-1");
+  await click(p, "Атаки");
+  await click(p, "Бросить · Клинок");
+  await expect(p.locator(".sheet output")).toContainText("1d20+6");
+  await click(p, "1d6+3");
+  await expect(p.locator(".sheet output")).toContainText("Урон · Клинок");
+  await click(p, "Магия");
+  await click(p, "Потратить · Ячейки 1");
+  await click(p, "Запасы");
+  await click(p, "Потратить · Искры");
+  await expect(button(p, "Потратить · Искры")).toBeDisabled();
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await click(p, "Энциклопедия");
+  await p
+    .getByPlaceholder("Поиск по названию, тегам и тексту")
+    .fill("Свет луны");
+  await p.locator(".record").filter({ hasText: "Лис" }).click();
+  await click(p, "Магия");
+  await expect(p.locator(".sheet-pool")).toContainText("2 / 3");
+  await expect(p.locator(".sheet")).toContainText("Свет луны");
+  await click(p, "Отыгрыш");
+  await expect(p.getByText("Королевский агент")).toBeHidden();
+  await click(p, "Добавить в бой");
+  await expect(p.locator(".actor").filter({ hasText: "Лис" })).toContainText(
+    "7 / 10",
+  );
+});
+test("monster sheet: small screen and CR", async ({ page: p }) => {
+  await click(p, "Энциклопедия");
+  await click(p, "Бестиарий");
+  promptNext(p, "Ворон");
+  await click(p, "Создать");
+  await click(p, "Изменить");
+  await p.setViewportSize({ width: 375, height: 760 });
+  const d = p.getByRole("dialog");
+  await d.getByLabel("Опасность (CR)").fill("9");
+  for (const name of [
+    "Проверки",
+    "Защита",
+    "Атаки",
+    "Магия",
+    "Запасы",
+    "Отыгрыш",
+  ]) {
+    await d.getByRole("button", { name, exact: true }).click();
+    expect(
+      await d
+        .locator(".sheet")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+      name,
+    ).toBeLessThanOrEqual(1);
+  }
+  await click(p, "Закрыть");
+  await click(p, "Проверки");
+  await expect(p.locator(".sheet")).toContainText("Мастерство +4");
+});

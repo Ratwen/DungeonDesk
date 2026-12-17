@@ -13,6 +13,7 @@ import { clearSamples } from "./atmosphere";
 import { Illustration, clearThumbnails } from "./images";
 import { Paged } from "./Paged";
 import "./compat";
+import { SheetPanel } from "./SheetPanel";
 import { CreatureEditor, Effects } from "./encounters";
 import { summon } from "./core";
 import { render, type ComponentChildren } from "preact";
@@ -409,7 +410,21 @@ function Editor({ e }: { e: Entry }) {
         )}
       {inputs({ text: "Описание · Markdown" })}
       {card && ["Существо", "Персонаж", "NPC"].includes(e.type) && (
-        <CreatureEditor entry={e} save={save} />
+        <>
+          <CreatureEditor entry={e} save={save} />
+          {e.sheet || /D&D|5[eе]/i.test(c.system) ? (
+            <SheetPanel key={e.id} entry={e} edit save={save} />
+          ) : (
+            <button
+              onClick={() => {
+                e.sheet = {};
+                save();
+              }}
+            >
+              Добавить лист D&D 5e
+            </button>
+          )}
+        </>
       )}
       {card && inputs({ tags: "Теги", fields: "Произвольные поля" })}
       {scene && (
@@ -833,6 +848,7 @@ function Scenario() {
   );
 }
 function Records() {
+  const [recent, setRecent] = useState("");
   const card = page === 1,
     kind = card ? "card" : "note",
     e = by(selected),
@@ -866,8 +882,9 @@ function Records() {
           <article>
             <div class="wrap">
               <b>
-                HP {e.stats?.max ?? 10} · КД {e.stats?.ac ?? 12} · Инициатива{" "}
-                {e.stats?.init ?? 10}
+                HP {e.sheet?.hp ?? e.stats?.max ?? 10} / {e.stats?.max ?? 10}
+                {e.sheet?.temp ? " +" + e.sheet.temp : ""} · КД{" "}
+                {e.stats?.ac ?? 12} · Инициатива {e.stats?.init ?? 10}
               </b>
               <button
                 onClick={() => {
@@ -880,6 +897,33 @@ function Records() {
               </button>
             </div>
             <Markdown text={e.stats?.actions || ""} />
+            {mode !== 0 && (e.sheet || /D&D|5[eе]/i.test(c.system)) && (
+              <button
+                onClick={() => {
+                  mode = 0;
+                  redraw();
+                }}
+              >
+                {mode > 0 ? "Преимущество" : "Помеха"} · выключить для d20
+              </button>
+            )}
+            {(e.sheet || /D&D|5[eе]/i.test(c.system)) && (
+              <SheetPanel
+                key={e.id}
+                entry={e}
+                save={save}
+                onRoll={(formula, name) =>
+                  setRecent(
+                    dice(
+                      formula,
+                      e.name.slice(0, 100) + " · " + name.slice(0, 100),
+                      !name.startsWith("Урон · "),
+                    ),
+                  )
+                }
+                recent={recent === c.rolls[0] ? recent : ""}
+              />
+            )}
           </article>
         )}
         {links(e)}
@@ -933,6 +977,7 @@ function Records() {
             ["", "Все карточки"],
             ["Существо", "Бестиарий"],
             ["Персонаж", "Герои"],
+            ["NPC", "NPC"],
             ["Артефакт", "Артефакты"],
           ].map(([k, t]) => (
             <button
@@ -974,6 +1019,16 @@ function Records() {
                 r.fields,
                 r.type,
                 r.stats?.actions || "",
+                query && r.sheet
+                  ? Object.values(r.sheet)
+                      .flat()
+                      .map((x) =>
+                        x && typeof x === "object"
+                          ? Object.values(x).join(" ")
+                          : x,
+                      )
+                      .join(" ")
+                  : "",
               ),
           )}
         draw={(r) => (
@@ -981,7 +1036,10 @@ function Records() {
             {r.image && <Illustration c={c} k={r.image} thumb />}
             <b>{r.name}</b>
             <small>
-              {r.type} · {card ? r.tags : new Date(r.date).toLocaleString("ru")}
+              {r.type} {r.sheet?.profession}{" "}
+              {r.sheet?.level ? "ур. " + r.sheet.level : ""}{" "}
+              {r.sheet?.cr ? "CR " + r.sheet.cr : ""} ·{" "}
+              {card ? r.tags : new Date(r.date).toLocaleString("ru")}
             </small>
             <ChevronRight />
           </button>
@@ -1128,12 +1186,15 @@ function ActorForm() {
     </form>
   );
 }
-function dice(v = expr) {
+function dice(v = expr, label = "", useMode = true) {
   try {
-    c.rolls = [roll(v, mode), ...c.rolls].slice(0, 40);
+    const result = (label ? label + " · " : "") + roll(v, useMode ? mode : 0);
+    c.rolls = [result, ...c.rolls].slice(0, 40);
     save();
+    return result;
   } catch (e) {
     fail(e);
+    return "";
   }
 }
 function Combat() {

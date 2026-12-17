@@ -225,7 +225,9 @@ test("sheet backups retain stats and summon independent actors, version 4 still 
   expect(actor.actions).toContain("Рывок");
   actor.hp = 0;
   expect(copy.sheet?.hp).toBe(4);
-  const old = (await pack([demo()], []).text()).replace(
+  const legacy = demo();
+  for (const record of legacy.entries) delete record.sheet;
+  const old = (await pack([legacy], []).text()).replace(
     '"version":5',
     '"version":4',
   );

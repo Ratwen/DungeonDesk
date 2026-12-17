@@ -1,0 +1,117 @@
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.sheet-tabs,
+.sheet-bonus,
+.sheet-pool {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sheet-tabs button {
+  flex: 1 1 auto;
+  padding: 7px 10px;
+}
+.sheet-tabs [aria-pressed="true"] {
+  background: var(--gold);
+  color: #171618;
+  font-weight: bold;
+}
+.sheet-grid,
+.ability-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+}
+.sheet-data,
+.ability-strip > div,
+.sheet-stat,
+.sheet output {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #17181b;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.sheet-data small,
+.ability-strip small {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+.ability-strip {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.ability-strip > div {
+  text-align: center;
+  padding: 6px;
+}
+.ability-strip button {
+  width: 100%;
+  justify-content: center;
+  padding: 4px;
+}
+.sheet-stat {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet-bonus {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.sheet-bonus span,
+.sheet-pool b:first-child {
+  flex: 1 1 94px;
+}
+.sheet-bonus select,
+.sheet-bonus label,
+.sheet-pool label,
+.sheet-stat > .wrap > label {
+  flex: 1 1 100px;
+  min-width: 0;
+  font-size: 13px;
+}
+.sheet-bonus label,
+.sheet-pool label {
+  line-height: 1.25;
+}
+.sheet-bonus button {
+  justify-content: center;
+  min-width: 82px;
+}
+.sheet strong,
+.sheet output {
+  color: var(--gold);
+}
+.sheet output {
+  position: sticky;
+  top: 4px;
+  z-index: 1;
+  border-color: var(--gold);
+}
+.sheet label,
+.sheet .row,
+.sheet .wrap,
+.sheet button {
+  min-width: 0;
+  max-width: 100%;
+}
+.sheet input:not([type="checkbox"]),
+.sheet textarea,
+.sheet select {
+  width: 100%;
+}
+.sheet input[type="checkbox"] {
+  width: 22px;
+}
+.sheet .secret {
+  white-space: pre-wrap;
+}
