@@ -972,3 +972,61 @@ test("browser background policy and repeated visibility changes", async ({
   await expect(button(p, "Продолжить звук")).toHaveCount(0);
   await expect.poll(() => signal(p)).toBe(0);
 });
+
+test("large JPEG: reuse bounded copies, change detail and clear cache", async ({
+  page: p,
+}) => {
+  await p.addInitScript(() => {
+    const make = window.createImageBitmap;
+    const decoded: number[] = [];
+    Reflect.set(window, "decoded", decoded);
+    window.createImageBitmap = ((...args: any[]) => {
+      decoded.push(args[0].size);
+      return Reflect.apply(make, window, args);
+    }) as typeof make;
+  });
+  await p.reload();
+  await saved(p);
+  await click(p, "Настройки");
+  await p.getByLabel(/Экономия памяти/).check();
+  const jpeg = await p.evaluate(() => {
+    const el = document.createElement("canvas");
+    el.width = 8200;
+    el.height = 4000;
+    const url = el.toDataURL("image/jpeg");
+    el.width = 1;
+    return url.split(",")[1];
+  });
+  const buffer = Buffer.from(jpeg, "base64");
+  await click(p, "Карты");
+  await p
+    .locator("input[type=file]")
+    .setInputFiles({ name: "world.jpg", mimeType: "image/jpeg", buffer });
+  await p.locator(".thumb img").waitFor();
+  await p.locator(".record").click();
+  await expect(button(p, "Детали")).toBeEnabled();
+  await expect(p.locator("canvas")).toHaveAttribute("width", "1536");
+  await click(p, "+");
+  await click(p, "Детали");
+  await expect(button(p, "Обзор")).toBeEnabled();
+  await expect(p.locator("canvas")).toHaveAttribute("width", "2400");
+  await click(p, "Обзор");
+  await expect(p.getByText(/1536 × .*125%/)).toBeVisible();
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await click(p, "Карты");
+  await p.locator(".thumb img").waitFor();
+  await p.locator(".record").click();
+  await expect(button(p, "Детали")).toBeEnabled();
+  expect(await p.evaluate(() => Reflect.get(window, "decoded"))).not.toContain(
+    buffer.length,
+  );
+  await click(p, "Настройки");
+  await click(p, "Очистить кеш карт");
+  await click(p, "Карты");
+  await p.locator(".thumb img").waitFor();
+  expect(await p.evaluate(() => Reflect.get(window, "decoded"))).toContain(
+    buffer.length,
+  );
+});

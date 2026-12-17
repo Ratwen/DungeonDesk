@@ -3,6 +3,16 @@ import { beds, cues } from "./synthesis";
 import Dexie, { type Table } from "dexie";
 import { schema, id, type Campaign, type Asset } from "./core";
 export const db = new Dexie("DungeonDesk") as Dexie & {
+  previews: Table<
+    {
+      campaign: string;
+      id: string;
+      limit: number;
+      created: number;
+      data: Blob;
+    },
+    [string, string, number]
+  >;
   campaigns: Table<Campaign, string>;
   files: Table<{ campaign: string; id: string; data: Blob }, [string, string]>;
 };
@@ -19,6 +29,25 @@ db.version(2)
         for (const r of c.entries) r.gallery ??= [];
       }),
   );
+db.version(3).stores({
+  previews: "[campaign+id+limit],campaign,[campaign+id],created",
+});
+// Derived images are disposable. A failed cache write must never block the map.
+export async function cachePreview(
+  campaign: string,
+  id: string,
+  limit: number,
+  data: Blob,
+) {
+  if (data.size > 2 * 1024 * 1024) return;
+  await db.transaction("rw", db.files, db.previews, async () => {
+    if (!(await db.files.where("[campaign+id]").equals([campaign, id]).count()))
+      return;
+    await db.previews.put({ campaign, id, limit, data, created: Date.now() });
+    const excess = (await db.previews.count()) - 16;
+    if (excess > 0) await db.previews.orderBy("created").limit(excess).delete();
+  });
+}
 export async function blob(c: Campaign, k: string) {
   const row = await db.files.get([c.id, k]);
   if (!row) throw Error("Файл недоступен");

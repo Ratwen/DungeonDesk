@@ -18,6 +18,8 @@ export default function Atlas({
   const [text, set] = useState(""),
     [adding, mark] = useState(false),
     [selected, select] = useState(-1);
+  const [detail, details] = useState(false),
+    [ready, loaded] = useState(false);
   const [problem, fail] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null),
     origin = useRef([0, 0]),
@@ -26,15 +28,24 @@ export default function Atlas({
     pin = v.pins[selected];
   useEffect(() => {
     let mounted = true;
+    loaded(false);
     const target = canvas.current;
     const source = f.mime.startsWith("image")
-      ? preview(c, f.id, smallMemory ? 1536 : 2400, () => mounted, target!)
+      ? preview(
+          c,
+          f.id,
+          detail ? (smallMemory ? 2400 : 3600) : smallMemory ? 1536 : 2400,
+          () => mounted,
+          target!,
+        )
       : f.mime.startsWith("text")
         ? blob(c, f.id)
         : Promise.resolve(undefined);
     source
       .then(async (data) => {
-        if (!data || !mounted) return;
+        if (!mounted) return;
+        loaded(true);
+        if (!data) return;
         if (f.mime.startsWith("text")) {
           if (data.size <= 500000) set(await data.text());
           return;
@@ -47,7 +58,7 @@ export default function Atlas({
       mounted = false;
       if (target) target.width = target.height = 1;
     };
-  }, []);
+  }, [detail]);
   function zoom(n: number) {
     v.zoom = Math.max(0.25, Math.min(8, n));
   }
@@ -80,10 +91,28 @@ export default function Atlas({
                 {t}
               </button>
             ))}
+            <button
+              disabled={!ready}
+              aria-pressed={detail}
+              onClick={() => details(!detail)}
+            >
+              {detail ? "Обзор" : "Детали"}
+            </button>
+            <small role="status">
+              {ready
+                ? canvas.current?.width +
+                  " × " +
+                  canvas.current?.height +
+                  " · " +
+                  Math.round(v.zoom * 100) +
+                  "%"
+                : "Загрузка карты…"}
+            </small>
           </div>
           <div
             class="atlas"
             onPointerDown={(e) => {
+              if (!ready) return;
               if (adding) {
                 const r = canvas.current!.getBoundingClientRect(),
                   x = (e.clientX - r.left) / r.width,

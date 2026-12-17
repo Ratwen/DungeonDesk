@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { smallMemory, cachePut } from "./memory";
-import { blob } from "./db";
+import { blob, db, cachePreview } from "./db";
 import type { Campaign } from "./core";
 
 // Parse dimensions before decoding. A tiny compressed file may expand to hundreds of MiB.
@@ -40,12 +40,17 @@ export function dimensions(b: Uint8Array): [number, number] {
   );
 }
 export async function measure(data: Blob) {
-  const [w, h] = dimensions(
-    new Uint8Array(await data.slice(0, 262144).arrayBuffer()),
-  );
-  if (!w || !h || w * h > 32000000 || Math.max(w, h) > 16384)
+  const bytes = new Uint8Array(await data.slice(0, 262144).arrayBuffer());
+  const [w, h] = dimensions(bytes);
+  const maxPixels =
+    bytes[0] === 255 && typeof createImageBitmap === "function"
+      ? 64000000
+      : 32000000;
+  if (!w || !h || w * h > maxPixels || Math.max(w, h) > 16384)
     throw Error(
-      "Для просмотра уменьшите изображение до 32 Мп и 16 384 пикселей по стороне.",
+      "Для просмотра уменьшите изображение до " +
+        maxPixels / 1000000 +
+        " Мп и 16 384 пикселей по стороне.",
     );
   return [w, h];
 }
@@ -65,7 +70,12 @@ export function preview(
   const task = queue.then(async () => {
     if (!alive()) return;
     if (limit === 120 && thumbnails.has(token)) return thumbnails.get(token);
-    const data = await blob(c, k);
+    const reusable = target || limit === 120;
+    const cached = reusable
+      ? await db.previews.get([c.id, k, limit]).catch(() => undefined)
+      : undefined;
+    if (!alive()) return;
+    const data = cached?.data ?? (await blob(c, k));
     const [w, h] = await measure(data);
     const scale = Math.min(1, limit / Math.max(w, h));
     if (scale === 1 && !target) return data;
@@ -99,7 +109,7 @@ export function preview(
           URL.revokeObjectURL(src);
         }
       }
-      if (target || !alive()) return;
+      if (!alive() || (target && (cached || scale === 1))) return;
       const result = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob(
           (b) =>
@@ -107,10 +117,16 @@ export function preview(
           "image/webp",
           0.88,
         ),
-      );
+      ).catch((e) => {
+        if (!target) throw e;
+        return undefined;
+      });
+      if (!result) return;
+      if (reusable && alive() && !cached)
+        await cachePreview(c.id, k, limit, result).catch(() => {});
       if (limit === 120 && alive())
         cachePut(thumbnails, token, result, smallMemory ? 16 : 64);
-      return result;
+      return target ? undefined : result;
     } finally {
       if (!target) canvas.width = canvas.height = 1;
     }

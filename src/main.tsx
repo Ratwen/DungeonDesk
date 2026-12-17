@@ -1437,7 +1437,8 @@ async function deleteFile(f: Asset) {
   const target = c;
   await pending;
   const next = target.files.filter((x) => x !== f);
-  await db.transaction("rw", db.files, db.campaigns, async () => {
+  await db.transaction("rw", db.files, db.campaigns, db.previews, async () => {
+    await db.previews.where("[campaign+id]").equals([target.id, f.id]).delete();
     await db.files.delete([target.id, f.id]);
     await db.campaigns.update(target.id, { files: next });
   });
@@ -1867,7 +1868,8 @@ async function erase() {
   const target = c;
   const next = all.filter((r) => r !== target);
   if (!next.length) next.push(create("Новая кампания"));
-  await db.transaction("rw", db.files, db.campaigns, async () => {
+  await db.transaction("rw", db.files, db.campaigns, db.previews, async () => {
+    await db.previews.where("campaign").equals(target.id).delete();
     await db.files.where("campaign").equals(target.id).delete();
     await db.campaigns.delete(target.id);
     if (all.length === 1) await db.campaigns.add(next[0]);
@@ -2079,6 +2081,15 @@ function Preferences() {
             : "Воспроизведение продолжится, если система разрешает звук в фоне."}
         </small>
         <p>{usage}</p>
+        <button
+          onClick={async () => {
+            clearThumbnails();
+            await db.previews.clear();
+            await quota();
+          }}
+        >
+          Очистить кеш карт
+        </button>
         {navigator.storage?.persist && (
           <button
             onClick={async () =>
