@@ -13,8 +13,15 @@ GitHub начинается с переноса дерева версии 0.5.0.
 
 ## Локальная история
 
-Отдельный файл DungeonDesk-0.6.0.bundle содержит полную локальную историю без пользовательских данных, собранного EXE и dist.
+Отдельный файл DungeonDesk-0.7.0.bundle содержит полную локальную историю без пользовательских данных, собранного EXE и dist.
 
-    git clone DungeonDesk-0.6.0.bundle DungeonDesk-source
+    git clone DungeonDesk-0.7.0.bundle DungeonDesk-source
     cd DungeonDesk-source
     git log --oneline -5
+
+## GitHub Actions и Releases
+Файл .github/workflows/build.yml запускает проверки на push в main, в запросах на слияние в main, по тегам v* и вручную. На Windows выполняются установка из lock-файла, проверки типов и ESLint, модульные, браузерные и звуковые тесты, сборка и проверка запуска без Node.js. ZIP для Windows и веба доступны как артефакт desktop-web семь дней.
+
+Для выпуска обновите версию в package.json, package-lock.json и AndroidManifest.xml, увеличьте versionCode. Соберите APK командой npm run android по инструкции [Android](ANDROID.md). Добавьте в ветку signed-android в корень только подписанный DungeonDesk-X.Y.Z.apk. Используйте тот же сертификат. Ключ и пароль остаются вне Git. Обновляйте ветку без принудительной отправки.
+
+На main завершите выпуск коммитом с точным заголовком Release vX.Y.Z, например Release v0.7.0. Другие способы запуска — тег vX.Y.Z или Run workflow на main с publish. Выберите один способ. После успешных проверок задание release проверяет версию, подпись, идентификатор пакета и совпадение файлов APK с веб-сборкой. Публикует два ZIP, APK и SHA256SUMS.txt. При ошибке проверки выпуск останавливается. Существующие выпуски не перезаписываются.

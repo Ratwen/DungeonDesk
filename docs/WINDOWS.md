@@ -1,4 +1,4 @@
-# DungeonDesk 0.6.0 для Windows
+# DungeonDesk 0.7.0 для Windows
 
 1. Распакуйте **весь** ZIP в отдельную папку, например C:\DungeonDesk. Оставьте рядом start.cmd, DungeonDesk.exe и каталог dist.
 2. Запустите start.cmd двойным щелчком. Сервер на .NET Framework 4 откроет браузер по адресу http://127.0.0.1:4173/. Если браузер не открылся, перейдите по адресу вручную. Node.js для готовой Windows-версии не нужен.
