@@ -82,3 +82,13 @@
 .tactics .grid {
   grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
 }
+
+.tactics label {
+  margin: 2px 0;
+}
+.tactics .primary {
+  justify-content: center;
+}
+.tactics select {
+  max-width: 100%;
+}

@@ -104,7 +104,7 @@ export function assemble(groups: Group[], randomize: boolean) {
   return b;
 }
 export type Attack = NonNullable<Actor["attacks"]>[number];
-export function factor(target: Actor, type: string) {
+export function adjustedDamage(target: Actor, type: string, damage: number) {
   const match = (s?: string) =>
     !!type.trim() &&
     s
@@ -113,7 +113,8 @@ export function factor(target: Actor, type: string) {
       .some((v) => v.trim() === type.trim().toLowerCase());
   const d = target.defenses;
   if (match(d?.immune)) return 0;
-  return (match(d?.resistant) ? 0.5 : 1) * (match(d?.vulnerable) ? 2 : 1);
+  const afterResistance = match(d?.resistant) ? Math.floor(damage / 2) : damage;
+  return match(d?.vulnerable) ? afterResistance * 2 : afterResistance;
 }
 export function strike(
   attack: Attack,

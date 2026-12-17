@@ -1282,12 +1282,16 @@ function Combat() {
               {a.hidden && <EyeOff />}
               {a.name}
               <small>
-                {a.side === "enemy"
-                  ? "Враг · "
-                  : a.side === "party"
-                    ? "Герой · "
-                    : ""}
-                {a.hp === 0 ? "0 HP" : a.hp * 2 <= a.max ? "Ранен" : ""}
+                {[
+                  a.side === "enemy"
+                    ? "Враг"
+                    : a.side === "party"
+                      ? "Герой"
+                      : "",
+                  a.hp === 0 ? "0 HP" : a.hp * 2 <= a.max ? "Ранен" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}{" "}
                 {a.effects?.map((f) => (
                   <small>
                     {f.name} {f.rounds || "∞"}

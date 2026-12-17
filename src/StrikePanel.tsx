@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { Actor, Battle } from "./core";
-import { strike, factor, focusDC } from "./tactics";
+import { strike, adjustedDamage, focusDC } from "./tactics";
 import { signed } from "./sheet";
 export function StrikePanel({
   battle,
@@ -70,7 +70,7 @@ function Action({
           notes: "",
         }
       : attacks[+choice];
-  const multiplier = factor(target, a.type);
+  const adjusted = (damage: number) => adjustedDamage(target, a.type, damage);
   const outcome = result?.critical
     ? "Критическое попадание"
     : result?.hit
@@ -105,7 +105,7 @@ function Action({
       )
         throw Error("Укажите целый бонус от −999 до 999.");
       const hit = strike(a, target, mode);
-      setActual(String(Math.floor(hit.damage * multiplier)));
+      setActual(String(adjusted(hit.damage)));
       show(hit);
     } catch (e) {
       warn((e as Error).message);
@@ -183,8 +183,14 @@ function Action({
           </label>
         </div>
       )}
+      {attacker.actions && (
+        <details>
+          <summary>Действия и особенности</summary>
+          <div style={{ whiteSpace: "pre-wrap" }}>{attacker.actions}</div>
+        </details>
+      )}
       {a.range && <small>Дальность · {a.range}</small>}
-      {a.notes && <p>Дополнительно вручную · {a.notes}</p>}
+      {a.notes && <p>Учтите вручную · {a.notes}</p>}
       <div class="wrap">
         {["Помеха", "Обычно", "Преимущество"].map((name, i) => (
           <button
@@ -212,7 +218,8 @@ function Action({
                 <p>
                   Урон{" "}
                   {result.dice.length > 0 && "[" + result.dice.join(", ") + "]"}{" "}
-                  · {result.damage} {a.type} × {multiplier}
+                  · {result.damage} {a.type} · после защиты{" "}
+                  {adjusted(result.damage)}
                 </p>
                 <label>
                   Итоговый урон

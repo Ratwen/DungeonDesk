@@ -200,6 +200,10 @@ export function actionSummary(s: Sheet) {
   return [
     ...(s.attacks ?? []).map(attackLine),
     ...[
+      ["Скорость", s.speed],
+      ["Особенности", s.traits],
+      ["Иммунитеты к состояниям", s.conditionImmune],
+      ["Чувства", s.senses],
       ["Мультиатака", s.multiattack],
       ["Бонусные действия", s.bonusActions],
       ["Реакции", s.reactions],

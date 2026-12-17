@@ -238,7 +238,7 @@ import { bestiary, copyMonster } from "../src/bestiary";
 import {
   assemble,
   budget,
-  factor,
+  adjustedDamage,
   initiative,
   injure,
   reward,
@@ -282,9 +282,9 @@ test("mixed party budgets and missing costs", () => {
 test("critical dice, automatic miss, exact damage types and focus", () => {
   const t = summon(blank(), bestiary.find((x) => x.name === "Скелет")!);
   const a = t.attacks![0];
-  expect(factor(t, "Дробящий")).toBe(2);
-  expect(factor(t, "яд")).toBe(0);
-  expect(factor(t, "ядовитый")).toBe(1);
+  expect(adjustedDamage(t, "Дробящий", 1)).toBe(2);
+  expect(adjustedDamage(t, "яд", 1)).toBe(0);
+  expect(adjustedDamage(t, "ядовитый", 1)).toBe(1);
   expect(strike({ ...a, bonus: 100 }, t, 0, () => 1).hit).toBe(false);
   expect(
     strike({ ...a, bonus: -100 }, t, 0, (s) => (s === 20 ? 20 : 4)),
@@ -312,4 +312,18 @@ test("independent encounter snapshots, archive v6 and v5 import", async () => {
     '"version":5',
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
+});
+
+test("damage resistance rounds down before vulnerability and concentration caps at DC 30", () => {
+  const target = summon(blank(), bestiary[1]);
+  target.defenses = { resistant: "огонь; лёд", vulnerable: "лёд" };
+  expect(adjustedDamage(target, "лёд", 5)).toBe(4);
+  expect(adjustedDamage(target, "Огонь", 5)).toBe(2);
+  target.focus = true;
+  target.hp = target.max = 100;
+  target.conSave = 10;
+  expect(injure(target, 70, () => 20)).toContain("СЛ 30");
+  expect(target.focus).toBe(true);
+  injure(target, 30, () => 20);
+  expect(target.focus).toBe(false);
 });
