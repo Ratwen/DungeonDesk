@@ -7,6 +7,7 @@ import {
 } from "./chronicle";
 import { ImprovPanel } from "./ImprovPanel";
 import { OutcomeEditor, ReminderList } from "./Consequences";
+import { Calendar, CalendarButton } from "./Calendar";
 import { Journal, TrackFields, pages as journalTabs } from "./Journal";
 import { AtHand, SceneList, LastTime } from "./Live";
 import { currentScene } from "./chronicle";
@@ -739,8 +740,9 @@ function Scenario() {
     i = scenes.findIndex((r) => r === e);
   return (
     <>
-      <div class="row heading">
+      <div class="row heading" style={{ flexWrap: "wrap" }}>
         <h2>Сценарий</h2>
+        <CalendarButton c={c} open={() => openModal("Календарь")} />
         <span class="space" />
         <div class="switch">
           {["Подготовка", "Проведение"].map((t, j) => (
@@ -962,6 +964,7 @@ function Scenario() {
 function journalTools() {
   return (
     <div class="wrap journal-tools">
+      <CalendarButton c={c} open={() => openModal("Календарь")} />
       {journalTabs.map((tab) => (
         <button onClick={() => openModal(tab)}>{tab}</button>
       ))}
@@ -2640,7 +2643,9 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {modal === "Импровизация" ? (
+        {modal === "Календарь" ? (
+          <Calendar c={c} save={save} visit={visit} />
+        ) : modal === "Импровизация" ? (
           <ImprovPanel c={c} save={save} visit={visit} />
         ) : journalTabs.includes(modal) ? (
           <Journal

@@ -1856,3 +1856,22 @@ test("consequence can wait for a session that has not been created yet", async (
   await p.locator(".session select").selectOption({ index: 0 });
   await expect(reminder).toHaveCount(0);
 });
+
+test("world calendar reminders and chronicle", async ({ page: p }) => {
+  await click(p, "Календарь");
+  await p.getByLabel("Название события").fill("День ветра");
+  await click(p, "Добавить событие");
+  await click(p, "+1 день");
+  await click(p, "Закрыть");
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await click(p, "Календарь");
+  await click(p, "Сыграно");
+  await click(p, "Закрыть");
+  await click(p, "Журнал");
+  await click(p, "Хроника");
+  await expect(
+    p.getByRole("dialog").getByText("День ветра").first(),
+  ).toBeVisible();
+});

@@ -48,7 +48,10 @@ test("version and quota errors", async () => {
   await expect(
     inspect(
       new Blob([
-        (await pack([demo()], []).text()).replace('"version":8', '"version":9'),
+        (await pack([demo()], []).text()).replace(
+          '"version":9',
+          '"version":99',
+        ),
       ]),
     ),
   ).rejects.toThrow();
@@ -76,7 +79,7 @@ test("independent effects and legacy archives", async () => {
   for (let n = 0; n < 4; n++) turn(c.battle, 1);
   expect(a.effects.map((e) => e.rounds)).toEqual([2, 0]);
   const legacy = (await pack([demo()], []).text()).replace(
-    '"version":8',
+    '"version":9',
     '"version":1',
   );
   expect((await inspect(new Blob([legacy])))[0].c.name).toBe("Дарук");
@@ -228,7 +231,7 @@ test("sheet backups retain stats and summon independent actors, version 4 still 
   const legacy = demo();
   for (const record of legacy.entries) delete record.sheet;
   const old = (await pack([legacy], []).text()).replace(
-    '"version":8',
+    '"version":9',
     '"version":4',
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
@@ -308,7 +311,7 @@ test("independent encounter snapshots, archive v6 and v5 import", async () => {
   const copy = (await inspect(await seal([c], [])))[0].c;
   expect(copy.battle.actors[0].attacks![0].name).toBe("X");
   const old = (await pack([demo()], []).text()).replace(
-    '"version":8',
+    '"version":9',
     '"version":5',
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
@@ -385,7 +388,7 @@ test("quest status changes follow the playing session and deleted links detach",
   detach(c.entries, new Set([line.id]));
   expect(q.thread).toBeUndefined();
   const legacy = (await pack([demo()], []).text()).replace(
-    '"version":8',
+    '"version":9',
     '"version":6',
   );
   expect((await inspect(new Blob([legacy])))[0].c.name).toBe("Дарук");
@@ -423,7 +426,7 @@ test("consequences trigger by linked card, session or scene and only played even
   a.target = "invalid";
   await expect(inspect(pack([c], []))).rejects.toThrow("ссылка последствия");
   const old = (await pack([demo()], []).text()).replace(
-    '"version":8',
+    '"version":9',
     '"version":7',
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
@@ -461,4 +464,42 @@ test("improv combinations archive cleanly and private hooks stay out of recaps",
   expect(() =>
     keepIdea(c, generate("Слух", "Город", 0), "NPC", true),
   ).toThrow();
+});
+
+import {
+  newWorld,
+  DAY,
+  agenda,
+  dismiss,
+  moment,
+  parts,
+  parseMonths,
+} from "../src/world";
+test("world dates and deadlines survive archives and skip elapsed years", async () => {
+  const c = demo(),
+    w = (c.world = newWorld());
+  const months = parseMonths("Туман 2\nДолгая ночь 3");
+  if (!months.success) throw Error();
+  w.months = months.data;
+  expect(moment(w, 1, 0, 3, "00:00")).toBeUndefined();
+  expect(moment(w, 1, 0, 1, "24:00")).toBeUndefined();
+  expect(moment(w, 2, 1, 1, "12:00")).toBe(7.5 * DAY);
+  expect(parts(w, 5 * DAY)).toEqual({
+    year: 2,
+    month: 0,
+    day: 1,
+    time: "00:00",
+  });
+  const task = logNote(c, "Задача", "Вернуться");
+  task.deadline = DAY;
+  w.events.push({ title: "Ярмарка", at: 0, yearly: true, id: "fair" });
+  w.now = 12 * DAY;
+  dismiss(w, w.events[0]);
+  expect(agenda(c).map((x) => x.at)).toEqual([DAY, 15 * DAY]);
+  expect((await inspect(pack([c], [])))[0].c.world).toEqual(w);
+  const old = (await pack([demo()], []).text()).replace(
+    '"version":9',
+    '"version":8',
+  );
+  expect((await inspect(new Blob([old])))[0].c.world).toBeUndefined();
 });

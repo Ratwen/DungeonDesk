@@ -1,4 +1,5 @@
 import { sheetSchema, actionSummary, mechanics } from "./sheet";
+import { worldSchema, tick } from "./world";
 import { z } from "zod";
 export const id = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) =>
@@ -34,6 +35,8 @@ const outcome = z.object({
 });
 export type Outcome = z.infer<typeof outcome>;
 const entry = z.object({
+  deadline: tick.optional(),
+  worldDate: z.string().max(200).optional(),
   outcomes: z.array(outcome).max(40).optional(),
   phase: z.enum(phases).optional(),
   nextStep: str.optional(),
@@ -274,6 +277,7 @@ const file = z.object({
 export type Asset = z.infer<typeof file>;
 const volume = z.array(z.number().min(0).max(1)).length(4);
 export const schema = z.object({
+  world: worldSchema.optional(),
   id: key,
   name: str.min(1),
   system: str,

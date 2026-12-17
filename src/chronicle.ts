@@ -1,3 +1,4 @@
+import { dateLabel } from "./world";
 import { item, type Campaign, type Entry } from "./core";
 export const tracks = (e: Entry) =>
   e.kind === "note" && (e.type === "Задача" || e.type === "Сюжетная линия");
@@ -29,6 +30,7 @@ export function logNote(c: Campaign, type: string, text: string) {
     c.session,
   );
   n.type = type;
+  if (c.world) n.worldDate = dateLabel(c.world);
   n.text = text;
   n.sceneRef = currentScene(c)?.id;
   c.entries.push(n);
@@ -115,7 +117,9 @@ export function summary(c: Campaign, session: string) {
     "Хроника",
     events.map((e) => {
       const place = e.sceneRef && index.get(e.sceneRef)?.name;
-      return [e.type, place, e.text || e.name].filter(Boolean).join(" · ");
+      return [e.worldDate, e.type, place, e.text || e.name]
+        .filter(Boolean)
+        .join(" · ");
     }),
   );
   section(

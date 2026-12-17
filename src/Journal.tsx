@@ -1,3 +1,4 @@
+import { Deadline } from "./Calendar";
 import { useState } from "preact/hooks";
 import { type Campaign, type Entry, phases } from "./core";
 import {
@@ -110,7 +111,7 @@ export function Journal({
                     hour: "2-digit",
                     minute: "2-digit",
                   })}{" "}
-                  · {e.type}{" "}
+                  · {e.type} {e.worldDate}{" "}
                   {e.sceneRef && " · " + (byId.get(e.sceneRef)?.name ?? "")}
                 </small>
                 {e.name && !e.text.startsWith(e.name) && <b>{e.name}</b>}
@@ -162,6 +163,7 @@ export function TrackFields({ c, e, save }: { e: Entry } & Context) {
           ))}
         </select>
       </label>
+      <Deadline c={c} e={e} save={save} />
       {e.type === "Задача" && (
         <label>
           Сюжетная линия
