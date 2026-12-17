@@ -32,7 +32,9 @@ export function ImprovPanel({
     recent = [];
   }
   const [draft, set] = useState<Draft>(
-    () => recent[0] ?? { idea: generate("NPC", "Город", 0), style: 0 },
+    () =>
+      recent[0] ??
+      (recent[0] = { idea: generate("NPC", "Город", 0), style: 0 }),
   );
   const [link, attach] = useState(true),
     [error, fail] = useState("");
@@ -86,7 +88,11 @@ export function ImprovPanel({
     return (
       <label>
         {label}
-        {long ? <textarea rows={3} {...props} /> : <input {...props} />}
+        {long ? (
+          <textarea rows={key === "text" ? 3 : 2} {...props} />
+        ) : (
+          <input {...props} />
+        )}
       </label>
     );
   }
@@ -151,7 +157,7 @@ export function ImprovPanel({
           Ещё вариант
         </button>
       </div>
-      <article>
+      <article class={idea.kind === "NPC" ? "npc-fields" : ""}>
         {input(
           "name",
           idea.kind === "Имя" || idea.kind === "NPC"
@@ -161,8 +167,8 @@ export function ImprovPanel({
         {idea.kind === "NPC" && (
           <>
             {input("role", "Занятие")}
-            {input("voice", "Манера речи")}
-            {input("goal", "Цель")}
+            {input("voice", "Манера речи", true)}
+            {input("goal", "Цель", true)}
           </>
         )}
         {idea.kind !== "Имя" && (
@@ -200,7 +206,7 @@ export function ImprovPanel({
               Выберите NPC, чтобы дополнить это имя характером и целью.
             </small>
           )}
-          <div class="wrap">
+          <div class="wrap keep-idea">
             {destinations(idea.kind).map((as, i) => (
               <button
                 class={i ? "" : "primary"}

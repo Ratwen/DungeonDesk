@@ -17,8 +17,16 @@ export function due(c: Campaign) {
   const scene = currentScene(c);
   if (!scene || !c.live) return [];
   const targets = new Set([scene.id, c.session, ...scene.links]);
+  const earlier = new Set<string>();
+  for (const e of c.entries) {
+    if (e.id === c.session) break;
+    if (e.kind === "session") earlier.add(e.id);
+  }
   return consequences(c).filter(
-    ({ o }) => o.state === "waiting" && o.target && targets.has(o.target),
+    ({ o }) =>
+      o.state === "waiting" &&
+      ((o.target && targets.has(o.target)) ||
+        (o.afterSession && earlier.has(o.afterSession))),
   );
 }
 export function resolveOutcome(c: Campaign, note: Entry, o: Outcome) {

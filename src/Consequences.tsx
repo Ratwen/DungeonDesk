@@ -34,13 +34,21 @@ function Target({ c, o, save }: Props & { o: Outcome }) {
       <label>
         Когда напомнить
         <select
-          value={o.target ?? ""}
+          value={o.afterSession ? "@later" : (o.target ?? "")}
           onChange={(e) => {
-            o.target = e.currentTarget.value || undefined;
+            const value = e.currentTarget.value;
+            o.afterSession = value === "@later" ? c.session : undefined;
+            o.target = value === "@later" ? undefined : value || undefined;
             save();
           }}
         >
           <option value="">Только в дневнике</option>
+          {(c.session || o.afterSession) && (
+            <option value="@later">
+              Со следующей сессии · после{" "}
+              {index.get(o.afterSession ?? c.session)?.name}
+            </option>
+          )}
           {selected && (
             <option value={selected.id}>
               {selected.kind === "session"
@@ -106,7 +114,8 @@ export function OutcomeEditor({ c, note, save }: Props & { note: Entry }) {
       <button
         disabled={
           (note.outcomes?.length ?? 0) >= 40 ||
-          (!note.text.trim() && !note.name.trim())
+          (!note.text.trim() &&
+            (!note.name.trim() || note.name === "Быстрая заметка"))
         }
         onClick={() => {
           addOutcome(note);
@@ -144,6 +153,12 @@ export function ReminderList({
               <option value={v}>{t}</option>
             ))}
           </select>
+          {filter === "waiting" && rows.length > 0 && (
+            <small>
+              «Сыграно» добавит событие в{" "}
+              {index.get(c.session)?.name ?? "журнал вне сессий"}.
+            </small>
+          )}
           {!rows.length && (
             <small>
               Здесь появятся последствия, добавленные к решениям игроков.
@@ -158,7 +173,11 @@ export function ReminderList({
           <article key={o.id}>
             <small>
               {note.name} ·{" "}
-              {o.target ? index.get(o.target)?.name : "Только в дневнике"}
+              {o.afterSession
+                ? "После сессии «" + index.get(o.afterSession)?.name + "»"
+                : o.target
+                  ? index.get(o.target)?.name
+                  : "Только в дневнике"}
             </small>
             <p>{o.text}</p>
             <div class="wrap">

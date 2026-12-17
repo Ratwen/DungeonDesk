@@ -272,6 +272,8 @@ export async function inspect(data: Blob) {
               !["scene", "session", "card"].includes(
                 byId.get(o.target) ?? "",
               )) ||
+            (o.afterSession &&
+              (o.target || byId.get(o.afterSession) !== "session")) ||
             (o.event && byId.get(o.event) !== "note")
           )
             throw Error("Повреждена ссылка последствия");

@@ -1826,3 +1826,33 @@ test("improv: mobile drafts become a task, location and future scene without rev
   await expect(p.locator("h1")).toHaveText("На мельнице");
   await expect(p.getByText("Лаз под полом")).toBeHidden();
 });
+
+test("consequence can wait for a session that has not been created yet", async ({
+  page: p,
+}) => {
+  await click(p, "+ Решение");
+  const d = p.getByRole("dialog");
+  await d.getByPlaceholder("Запишите мысль…").fill("Дали обещание");
+  await click(p, "+ Последствие");
+  await d.getByLabel("Последствие 1").fill("Прибудет курьер");
+  await d
+    .getByRole("combobox", { name: "Когда напомнить" })
+    .selectOption("@later");
+  await click(p, "Готово");
+  const reminder = p
+    .locator("summary")
+    .filter({ hasText: "Последствия решений" });
+  await expect(reminder).toHaveCount(0);
+  await click(p, "Подготовка");
+  await click(p, "Структура сценария");
+  promptNext(p, "Следующий день");
+  await click(p, "Сессия");
+  await click(p, "Структура сценария");
+  promptNext(p, "Мост");
+  await d.getByRole("button", { name: "Сцена", exact: true }).last().click();
+  await click(p, "Проведение");
+  await reminder.click();
+  await expect(p.getByText("Прибудет курьер", { exact: true })).toBeVisible();
+  await p.locator(".session select").selectOption({ index: 0 });
+  await expect(reminder).toHaveCount(0);
+});

@@ -28,6 +28,7 @@ const outcome = z.object({
   id: key,
   text: z.string().max(4000),
   target: key.optional(),
+  afterSession: key.optional(),
   state: z.enum(["waiting", "played", "cancelled"]),
   event: key.optional(),
 });

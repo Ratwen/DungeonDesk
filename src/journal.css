@@ -263,3 +263,28 @@ aside .battle-switch[aria-pressed="true"] {
     display: none;
   }
 }
+
+@media (min-width: 590px) {
+  .improv .npc-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 12px;
+  }
+  .improv .npc-fields label:nth-child(5),
+  .improv details {
+    grid-column: 1/-1;
+  }
+}
+.improv .keep-idea {
+  position: sticky;
+  bottom: -16px;
+  background: #1e1f23;
+  padding: 8px 0;
+}
+.improv textarea,
+.improv input {
+  scroll-margin-bottom: 78px;
+}
+.improv .keep-idea button {
+  min-height: 44px;
+}
