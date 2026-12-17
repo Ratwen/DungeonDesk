@@ -13,6 +13,8 @@ import { clearSamples } from "./atmosphere";
 import { Illustration, clearThumbnails } from "./images";
 import { Paged } from "./Paged";
 import "./compat";
+import { StrikePanel } from "./StrikePanel";
+import { initiative, injure } from "./tactics";
 import { Builder } from "./Builder";
 import { Library as CreatureLibrary } from "./Library";
 import { copyMonster } from "./bestiary";
@@ -1162,6 +1164,29 @@ function ActorForm() {
         />
         Концентрация
       </label>
+      <div class="grid">
+        {(["initiativeBonus", "conSave"] as const).map((field, i) => (
+          <label>
+            {i ? "Спасбросок Телосложения" : "Бонус инициативы"}
+            <input
+              type="number"
+              min="-999"
+              max="999"
+              value={draft[field] ?? ""}
+              placeholder={i ? "0" : "Без переброса"}
+              onInput={(e) =>
+                set({
+                  ...draft,
+                  [field]:
+                    e.currentTarget.value === ""
+                      ? undefined
+                      : +e.currentTarget.value,
+                })
+              }
+            />
+          </label>
+        ))}
+      </div>
       <Effects draft={draft} set={set} />
       {draft.actions && (
         <article>
@@ -1210,6 +1235,14 @@ function dice(v = expr, label = "", useMode = true) {
     return "";
   }
 }
+function recordHit(a: Actor, damage: number, line: string) {
+  const note = damage ? injure(a, damage) : "";
+  if (line || note)
+    c.rolls = [
+      [line || a.name, note].filter(Boolean).join(" · ").slice(0, 2000),
+      ...c.rolls,
+    ].slice(0, 40);
+}
 function Combat() {
   const b = c.battle;
   return (
@@ -1223,6 +1256,11 @@ function Combat() {
         {btn("Управление боем", () => openModal("Управление боем"), <Layers />)}
         {btn("Добавить участника", () => editActor(), <Plus />)}
       </div>
+      {b.actors.length >= 2 && (
+        <button class="strike-open" onClick={() => openModal("Атака по цели")}>
+          Атака по цели
+        </button>
+      )}
       <div class="row round">
         {btn(
           "Предыдущий ход",
@@ -1244,6 +1282,12 @@ function Combat() {
               {a.hidden && <EyeOff />}
               {a.name}
               <small>
+                {a.side === "enemy"
+                  ? "Враг · "
+                  : a.side === "party"
+                    ? "Герой · "
+                    : ""}
+                {a.hp === 0 ? "0 HP" : a.hp * 2 <= a.max ? "Ранен" : ""}
                 {a.effects?.map((f) => (
                   <small>
                     {f.name} {f.rounds || "∞"}
@@ -1256,7 +1300,11 @@ function Combat() {
             {a.ac}
           </button>
           <div class="hp">
-            {btn("Урон " + a.name, () => battle(() => health(a, -amount)), "−")}
+            {btn(
+              "Урон " + a.name,
+              () => battle(() => recordHit(a, amount, "")),
+              "−",
+            )}
             <div>
               <div>
                 {a.hp} / {a.max} HP {a.temp ? "+" + a.temp : ""}
@@ -1373,6 +1421,16 @@ function Combat() {
 function BattleTools() {
   return (
     <>
+      {c.battle.actors.some((a) => a.initiativeBonus !== undefined) && (
+        <button
+          onClick={() => {
+            battle((b) => initiative(b));
+            openModal();
+          }}
+        >
+          Перебросить инициативу по бонусам
+        </button>
+      )}
       <button
         class="primary"
         onClick={() => openModal("Конструктор столкновений")}
@@ -2405,7 +2463,19 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {modal === "Конструктор столкновений" ? (
+        {modal === "Атака по цели" && c.battle.actors.length >= 2 ? (
+          <StrikePanel
+            battle={c.battle}
+            onApply={(target, damage, line) => {
+              if (damage) battle(() => recordHit(target, damage, line));
+              else {
+                recordHit(target, 0, line);
+                save();
+              }
+              openModal();
+            }}
+          />
+        ) : modal === "Конструктор столкновений" ? (
           <Builder
             entries={c.entries}
             onFinish={(encounter, name) => {

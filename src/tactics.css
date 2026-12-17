@@ -69,3 +69,16 @@
 .tactics .row select {
   flex: 1;
 }
+
+.strike-open {
+  width: 100%;
+  margin-bottom: 6px;
+  justify-content: center;
+  color: var(--gold);
+}
+.tactics .row label {
+  min-width: 0;
+}
+.tactics .grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+}

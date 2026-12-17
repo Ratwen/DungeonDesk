@@ -1463,3 +1463,73 @@ test("builder on a narrow screen, campaign foes and cancellation", async ({
   await click(p, "Начать столкновение");
   await expect(p.locator(".actor")).toHaveCount(1);
 });
+
+test("guided attack: critical, vulnerability, concentration, undo and miss", async ({
+  page: p,
+}) => {
+  await click(p, "Управление боем");
+  await click(p, "Собрать столкновение");
+  const d = p.getByRole("dialog");
+  await d.getByLabel("Бросить инициативу при сборке").uncheck();
+  await click(p, "Добавить · Огр");
+  await click(p, "Добавить · Скелет");
+  p.once("dialog", (x) => x.accept());
+  await click(p, "Начать столкновение");
+  const skeleton = p.locator(".actor").filter({ hasText: "Скелет" });
+  await skeleton.locator(".who").click();
+  await d.getByLabel("Концентрация").check();
+  await d.getByLabel("Врем. HP").fill("3");
+  await click(p, "Сохранить");
+  await click(p, "Атака по цели");
+  await d
+    .getByRole("combobox", { name: "Атакующий" })
+    .selectOption({ index: 1 });
+  await p.evaluate(() => {
+    Math.random = () => 0.99;
+  });
+  await click(p, "Бросить атаку");
+  await expect(d.locator("output")).toContainText("Критическое попадание");
+  await expect(d.getByLabel("Итоговый урон")).toHaveValue("72");
+  await d.getByLabel("Итоговый урон").fill("9");
+  await p.evaluate(() => {
+    Math.random = () => 0;
+  });
+  await click(p, "Применить урон");
+  await expect(skeleton).toContainText("7 / 13");
+  await expect(skeleton).not.toContainText("Конц.");
+  await expect(p.locator(".roll-log")).toContainText("Концентрация потеряна");
+  await p.getByTitle("Отменить", { exact: true }).click();
+  await expect(skeleton).toContainText("13 / 13 HP +3");
+  await expect(skeleton).toContainText("Конц.");
+  await click(p, "Атака по цели");
+  await click(p, "Преимущество");
+  await click(p, "Бросить атаку");
+  await expect(d.locator("output")).toContainText("Промах");
+  await click(p, "Записать промах");
+  await expect(p.locator(".roll-log")).toContainText("Промах");
+  await click(p, "Управление боем");
+  await click(p, "Перебросить инициативу по бонусам");
+  await expect(skeleton.locator("strong")).toHaveText("4");
+});
+test("manual attack can be cancelled and invalid formulas cannot change health", async ({
+  page: p,
+}) => {
+  await click(p, "Атака по цели");
+  const d = p.getByRole("dialog");
+  await p.setViewportSize({ width: 375, height: 720 });
+  await d.getByLabel("Формула урона").fill("999d20");
+  await click(p, "Бросить атаку");
+  await expect(d.getByRole("alert")).toBeVisible();
+  await d.getByLabel("Формула урона").fill("3");
+  await p.evaluate(() => {
+    Math.random = () => 0.99;
+  });
+  await click(p, "Бросить атаку");
+  await expect(d.getByLabel("Итоговый урон")).toHaveValue("3");
+  expect(
+    await d.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await click(p, "Закрыть");
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await expect(p.locator(".actor").nth(1)).toContainText("17 / 24");
+});
