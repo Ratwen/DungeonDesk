@@ -67,3 +67,119 @@
 .journal textarea {
   resize: vertical;
 }
+.route {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 4px;
+}
+.route button {
+  width: 100%;
+  text-align: left;
+  padding: 7px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  gap: 8px;
+  font-size: 14px;
+}
+.route button[aria-current] {
+  background: #34302a;
+  color: #f0d7ae;
+}
+.route span {
+  flex: none;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.route small {
+  color: var(--gold);
+  font-size: 14px;
+}
+.at-hand {
+  overflow-wrap: anywhere;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.at-hand .contact {
+  padding: 0 10px 10px;
+  border: 1px solid var(--line);
+  background: #212226;
+  border-radius: 9px;
+}
+.at-hand .contact button.grow,
+.at-hand .reminder,
+.at-hand .recent-log {
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--gold);
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.at-hand .contact .grow {
+  flex: 1;
+}
+.at-hand .contact .row button:last-child:not(.grow) {
+  width: 44px;
+  background: #28292e;
+  border-color: #44454a;
+}
+.at-hand .contact .row [aria-pressed="true"]:last-child {
+  background: #26463c;
+  color: #b1e6c6;
+  border-color: #588d79;
+}
+.at-hand p {
+  margin: 4px 0;
+}
+.at-hand .reminder,
+.at-hand .recent-line {
+  display: block;
+  white-space: pre-wrap;
+}
+.at-hand .reminder small,
+.at-hand .contact small {
+  display: block;
+}
+.at-hand .check-panel {
+  border-left: 3px solid var(--gold);
+  padding: 8px 12px;
+  background: #27241f;
+  border-radius: 5px;
+}
+.at-hand .check-panel .prose {
+  font-size: 15px;
+}
+.at-hand h3,
+.at-hand .check-panel {
+  margin: 7px 0 2px;
+}
+.at-hand .recent-line {
+  margin-bottom: 5px;
+}
+.journal-tools {
+  gap: 6px;
+}
+.journal-tools button {
+  flex: auto;
+  justify-content: center;
+  padding: 6px 10px;
+}
+.journal-tools .done-scene[aria-pressed="true"] {
+  background: #27423a;
+  color: #c0e8d1;
+}
+.previous-game summary {
+  color: var(--gold);
+  overflow-wrap: anywhere;
+  min-height: 44px;
+}
+aside .battle-switch {
+  width: 100%;
+  justify-content: center;
+  background: #28292e;
+  border: 1px solid var(--line);
+  margin: 12px 0;
+}
+aside .battle-switch[aria-pressed="true"] {
+  color: var(--gold);
+}

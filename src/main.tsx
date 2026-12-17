@@ -6,6 +6,8 @@ import {
   tracks,
 } from "./chronicle";
 import { Journal, TrackFields, pages as journalTabs } from "./Journal";
+import { AtHand, SceneList, LastTime } from "./Live";
+import { currentScene } from "./chronicle";
 import { liveQuery } from "dexie";
 import { stage, discard, type Staged } from "./db";
 import { forgetMarker, edited, Snapshots, startSnapshots } from "./snapshots";
@@ -253,9 +255,13 @@ async function addCampaign(next: Campaign) {
 const by = (k: string) => c.entries.find((e) => e.id === k);
 const children = (k: string) =>
   c.entries.filter((e) => e.parent === k && e.kind === "scene");
-function visit(k: string) {
+function visit(k: string): void {
   const e = by(k);
   if (!e) return;
+  if (e.kind === "session" && c.live) {
+    const scene = resumeScene(c, k);
+    if (scene) return visit(scene.id);
+  }
   if (e.kind === "card" || e.kind === "note") {
     go(e.kind === "card" ? 1 : 4);
     selected = k;
@@ -746,6 +752,7 @@ function Scenario() {
         <>
           <div class="hero">
             <button onClick={() => openModal("Структура сценария")}>
+              {e.doneAt && <Check />}
               {i >= 0
                 ? "Сцена " + (i + 1) + " из " + scenes.length
                 : ru.tree[e.kind]}{" "}
@@ -766,6 +773,29 @@ function Scenario() {
               )}
             </div>
           </div>
+          {e.kind === "scene" && (
+            <>
+              <div class="wrap journal-tools">
+                <button class="primary" onClick={() => quick("Событие")}>
+                  + Событие
+                </button>
+                <button onClick={() => quick("Решение")}>+ Решение</button>
+                {journalTabs.map((tab) => (
+                  <button onClick={() => openModal(tab)}>{tab}</button>
+                ))}
+              </div>
+              <LastTime c={c} visit={visit} />
+            </>
+          )}
+          {e.read && (
+            <article class="quote">
+              <h3>
+                <Quote />
+                Для зачитывания
+              </h3>
+              <Markdown text={e.read} />
+            </article>
+          )}
           <Markdown text={e.text} />
           {e.image && <Media k={e.image} />}
           {attachments(e)}
@@ -820,15 +850,7 @@ function Scenario() {
               <button onClick={() => loadBattle(e.template)}>Начать бой</button>
             )}
           </div>
-          {e.read && (
-            <article class="quote">
-              <h3>
-                <Quote />
-                Для зачитывания
-              </h3>
-              <Markdown text={e.read} />
-            </article>
-          )}
+
           {e.tasks.length > 0 && (
             <article>
               <h3>
@@ -866,7 +888,7 @@ function Scenario() {
           {[
             [e.start, "Начало"],
             [e.end, "Завершение"],
-            [e.checks, "Проверки"],
+            [e.kind !== "scene" ? e.checks : "", "Проверки"],
             [e.branches, "Развилки"],
             [e.reward, "Награды"],
           ].map(
@@ -878,7 +900,33 @@ function Scenario() {
                 </article>
               ),
           )}
-          {links(e)}
+          {e.kind === "scene" ? (
+            <>
+              {(!right || combatId === c.id) && hand(e)}
+              <div class="wrap journal-tools">
+                <button
+                  class="done-scene"
+                  aria-pressed={!!e.doneAt}
+                  onClick={() => {
+                    e.doneAt = e.doneAt ? undefined : new Date().toISOString();
+                    rememberScene(c);
+                    save();
+                  }}
+                >
+                  <Check />
+                  {e.doneAt ? "Сцена пройдена" : "Отметить пройденной"}
+                </button>
+                {scenes[i + 1] && (
+                  <button onClick={() => visit(scenes[i + 1].id)}>
+                    Дальше · {scenes[i + 1].name}
+                    <ChevronRight />
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            links(e)
+          )}
         </>
       )}
     </>
@@ -916,6 +964,9 @@ function Records() {
             Изменить
           </button>
         </div>
+        {c.live && currentScene(c) && (
+          <button onClick={() => go(0)}>Вернуться к сцене</button>
+        )}
         <h1>{e.name}</h1>
         <small>
           {e.type} · {e.tags} {by(e.parent)?.name}
@@ -947,7 +998,7 @@ function Records() {
               <button
                 onClick={() => {
                   battle((b) => summon(b, e));
-                  right = true;
+                  showCombat(true);
                   redraw();
                 }}
               >
@@ -1151,7 +1202,7 @@ function loadBattle(k: string) {
   const t = c.templates.find((r) => r.id === k);
   if (t) {
     battle(() => (c.battle = JSON.parse(JSON.stringify(t.battle))));
-    right = true;
+    showCombat(true);
     openModal();
   }
 }
@@ -1302,6 +1353,26 @@ function recordHit(a: Actor, damage: number, line: string) {
       ...c.rolls,
     ].slice(0, 40);
 }
+let combatId = sessionStorage.getItem("desk.battle") ?? "";
+function showCombat(show: boolean) {
+  combatId = show ? c.id : "";
+  sessionStorage.setItem("desk.battle", combatId);
+  right = true;
+  if (innerWidth < 1000) left = false;
+  redraw();
+}
+function hand(scene: Entry) {
+  return (
+    <AtHand
+      key={scene.id}
+      c={c}
+      scene={scene}
+      save={save}
+      visit={visit}
+      open={openModal}
+    />
+  );
+}
 function Combat() {
   const b = c.battle;
   return (
@@ -1414,6 +1485,12 @@ function Combat() {
           <Undo2 />
         </button>
       </div>
+    </>
+  );
+}
+function DicePanel() {
+  return (
+    <>
       <div class="row">
         <h3>
           <Dices />
@@ -2570,7 +2647,7 @@ function Dialog() {
               )
                 return;
               battle(() => (c.battle = encounter));
-              right = true;
+              showCombat(true);
               openModal();
             }}
           />
@@ -2588,7 +2665,7 @@ function Dialog() {
                 delete a.source;
                 a.side = "enemy";
               });
-              right = true;
+              showCombat(true);
               openModal();
             }}
           />
@@ -2693,6 +2770,7 @@ function App() {
     remember();
   });
 
+  const live = page === 0 && c.live ? currentScene(c) : undefined;
   const View = [
     Scenario,
     Records,
@@ -2781,7 +2859,7 @@ function App() {
             <Maximize />,
             "full",
           )}
-        {btn("Инициатива", toggleRight, <PanelRight />)}
+        {btn("Панель мастера", toggleRight, <PanelRight />)}
       </header>
       <div class="body">
         {left && (
@@ -2798,6 +2876,7 @@ function App() {
                 </button>
               );
             })}
+            {live && <SceneList c={c} visit={visit} />}
             <span class="space" />
             <small>
               {offline ? <Check /> : <CloudOff />}
@@ -2821,7 +2900,17 @@ function App() {
         </main>
         {right && (
           <aside>
-            <Combat />
+            {combatId !== c.id && live && hand(live)}
+            <button
+              class="battle-switch"
+              aria-pressed={combatId === c.id}
+              onClick={() => showCombat(combatId !== c.id)}
+            >
+              <Swords />
+              {combatId === c.id ? "Скрыть бой" : "Открыть бой"}
+            </button>
+            {combatId === c.id && <Combat />}
+            <DicePanel />
           </aside>
         )}
       </div>

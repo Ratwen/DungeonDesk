@@ -49,6 +49,7 @@ test("quick note, initiative, HP and offline restart", async ({
   page: p,
   context,
 }) => {
+  await click(p, "Открыть бой");
   await click(p, "Урон Кай Жэнь");
   await click(p, "Следующий ход");
   await click(p, "Быстрая заметка");
@@ -125,6 +126,7 @@ test("quota failure and retry", async ({ page: p }) => {
       throw new DOMException("QuotaExceededError", "QuotaExceededError");
     };
   });
+  await click(p, "Открыть бой");
   await click(p, "Урон Кай Жэнь");
   await expect(p.locator(".alert")).toContainText("Недостаточно места");
   await click(p, "Повторить");
@@ -183,6 +185,7 @@ test("waiting worker activates only on confirmation", async ({ page: p }) => {
     await saved(p);
     await p.reload();
     await saved(p);
+    await click(p, "Открыть бой");
     await click(p, "Урон Кай Жэнь");
     await saved(p);
     version++;
@@ -1096,6 +1099,7 @@ test("Android workspace survives abrupt Chromium renderer loss without pagehide"
   const first = await context.newPage();
   await first.goto(origin + "/index.html");
   await saved(first);
+  await click(first, "Открыть бой");
   await click(first, "Следующий ход");
   await click(first, "Быстрая заметка");
   await first.locator("textarea").fill("Договор с хранителем");
@@ -1420,6 +1424,7 @@ test("offline SRD preview, copy and independent summon", async ({
 test("builder estimates XP, saves an independent encounter and supports undo", async ({
   page: p,
 }) => {
+  await click(p, "Открыть бой");
   await click(p, "Управление боем");
   await click(p, "Собрать столкновение");
   const d = p.getByRole("dialog");
@@ -1467,6 +1472,7 @@ test("builder on a narrow screen, campaign foes and cancellation", async ({
 test("guided attack: critical, vulnerability, concentration, undo and miss", async ({
   page: p,
 }) => {
+  await click(p, "Открыть бой");
   await click(p, "Управление боем");
   await click(p, "Собрать столкновение");
   const d = p.getByRole("dialog");
@@ -1514,6 +1520,7 @@ test("guided attack: critical, vulnerability, concentration, undo and miss", asy
 test("manual attack can be cancelled and invalid formulas cannot change health", async ({
   page: p,
 }) => {
+  await click(p, "Открыть бой");
   await click(p, "Атака по цели");
   const d = p.getByRole("dialog");
   await p.setViewportSize({ width: 375, height: 720 });
@@ -1593,5 +1600,42 @@ test("session journal: thread, quest progress, decisions and editable recap", as
   await press("Закрыть");
   await expect(p.locator(".record").filter({ hasText: "Итоги ·" })).toHaveCount(
     1,
+  );
+});
+
+test("live desk tracks played scenes, meetings and decisions without opening combat", async ({
+  page: p,
+}) => {
+  await expect(p.locator(".actor")).toHaveCount(0);
+  await expect(p.locator("aside")).toContainText("Проницательность");
+  await click(p, "Встреча · Мэй Лин");
+  await click(p, "Мэй Лин");
+  await click(p, "Вернуться к сцене");
+  await click(p, "+ Решение");
+  await p.getByPlaceholder("Запишите мысль…").fill("Доверились стражнице");
+  await click(p, "Готово");
+  await click(p, "Отметить пройденной");
+  await click(p, "Следующая сцена");
+  await expect(p.locator("h1")).toHaveText("Рынок фонарей");
+  await click(p, "Итоги");
+  const recap = p.getByLabel("Как прошла игра");
+  await expect(recap).toHaveValue(/Пройденные сцены\s+- У Нефритовых ворот/);
+  await expect(recap).not.toHaveValue(/Пройденные сцены\s+- Рынок фонарей/);
+  await expect(recap).toHaveValue(/Встречи\s+- Мэй Лин/);
+  await expect(recap).toHaveValue(/Доверились стражнице/);
+  await p.getByLabel("С чего начать следующую игру").fill("Найти чайный дом");
+  await click(p, "Закрыть");
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await expect(p.locator("h1")).toHaveText("Рынок фонарей");
+  await click(p, "К сцене 1 · У Нефритовых ворот");
+  await expect(button(p, "Сцена пройдена")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(button(p, "Встреча · Мэй Лин")).toHaveAttribute(
+    "aria-pressed",
+    "true",
   );
 });
