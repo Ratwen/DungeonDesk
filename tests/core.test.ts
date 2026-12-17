@@ -48,7 +48,7 @@ test("version and quota errors", async () => {
   await expect(
     inspect(
       new Blob([
-        (await pack([demo()], []).text()).replace('"version":4', '"version":9'),
+        (await pack([demo()], []).text()).replace('"version":5', '"version":9'),
       ]),
     ),
   ).rejects.toThrow();
@@ -76,7 +76,7 @@ test("independent effects and legacy archives", async () => {
   for (let n = 0; n < 4; n++) turn(c.battle, 1);
   expect(a.effects.map((e) => e.rounds)).toEqual([2, 0]);
   const legacy = (await pack([demo()], []).text()).replace(
-    '"version":4',
+    '"version":5',
     '"version":1',
   );
   expect((await inspect(new Blob([legacy])))[0].c.name).toBe("Дарук");
@@ -174,4 +174,60 @@ test("battle history bounds serialized snapshots and preserves the latest undo",
   expect(log.length).toBe(1);
   expect(log.pop()?.round).toBe(1999);
   expect(log.pop()).toBeUndefined();
+});
+
+import { mechanics, sheetSchema } from "../src/sheet";
+import { summon, item, blank } from "../src/core";
+test("ability modifiers, expertise, manual bonuses, CR and spells", () => {
+  const sheet = {
+    level: 5,
+    scores: [9, 17, 14, 12, 16, 10],
+    skills: Array.from({ length: 18 }, (_, i) => ({ rank: i === 12 ? 2 : 0 })),
+    casting: 4,
+  };
+  expect(mechanics(sheet, false)).toMatchObject({
+    pb: 3,
+    passive: 19,
+    init: 3,
+    dc: 14,
+    spellAttack: 6,
+    modifiers: [-1, 3, 2, 1, 3, 0],
+  });
+  expect(mechanics({ ...sheet, cr: "1/4" }, true).pb).toBe(2);
+  expect(mechanics({ ...sheet, cr: "30" }, true).pb).toBe(9);
+  expect(
+    mechanics({ ...sheet, proficiency: 4, spellDC: 18, passive: 13 }, false),
+  ).toMatchObject({ passive: 13, dc: 18, spellAttack: 7 });
+  expect(sheetSchema.safeParse({ scores: [31] }).success).toBe(false);
+  expect(
+    sheetSchema.safeParse({
+      resources: [{ name: "Гнев", used: 4, max: 3, recharge: "" }],
+    }).success,
+  ).toBe(false);
+});
+test("sheet backups retain stats and summon independent actors, version 4 still imports", async () => {
+  const c = demo(),
+    e = item("card", "Ночной зверь");
+  e.sheet = {
+    hp: 4,
+    temp: 2,
+    conditions: "Яд",
+    reactions: "Рывок",
+    scores: [18, 15, 12, 6, 8, 7],
+  };
+  c.entries.push(e);
+  const copy = (await inspect(await seal([c], [])))[0].c.entries.find(
+    (x) => x.id === e.id,
+  )!;
+  expect(copy.sheet).toEqual(e.sheet);
+  const actor = summon(blank(), copy);
+  expect(actor).toMatchObject({ hp: 4, temp: 2, status: "Яд" });
+  expect(actor.actions).toContain("Рывок");
+  actor.hp = 0;
+  expect(copy.sheet?.hp).toBe(4);
+  const old = (await pack([demo()], []).text()).replace(
+    '"version":5',
+    '"version":4',
+  );
+  expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
 });

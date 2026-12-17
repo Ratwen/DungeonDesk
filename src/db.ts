@@ -105,7 +105,7 @@ export async function seal(list: Campaign[], parts: Blob[]) {
 }
 export function pack(list: Campaign[], parts: Blob[], digest?: string) {
   const manifest = new Blob([
-    JSON.stringify({ format: "DungeonDesk", version: 4, list, digest }),
+    JSON.stringify({ format: "DungeonDesk", version: 5, list, digest }),
   ]);
   if (manifest.size > 16777216)
     throw Error(
@@ -197,7 +197,7 @@ export async function inspect(data: Blob) {
   const m = JSON.parse(await data.slice(8, len + 8).text());
   if (
     m.format !== "DungeonDesk" ||
-    ![1, 2, 3, 4].includes(m.version) ||
+    ![1, 2, 3, 4, 5].includes(m.version) ||
     !Array.isArray(m.list) ||
     !m.list.length ||
     m.list.length > 500

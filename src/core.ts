@@ -1,3 +1,4 @@
+import { sheetSchema, actionSummary } from "./sheet";
 import { z } from "zod";
 export const id = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) =>
@@ -33,6 +34,7 @@ const entry = z.object({
   type: str,
   tags: str,
   fields: str,
+  sheet: sheetSchema.optional(),
   stats: z
     .object({ max: num.min(1), ac: num.min(0), init: num, actions: str })
     .optional(),
@@ -127,7 +129,14 @@ export function summon(b: Battle, e: Entry) {
   const s = e.stats;
   const a = fighter(e.name, s?.init, s?.max, s?.ac);
   a.source = e.id;
-  a.actions = s?.actions;
+  const profile = e.sheet;
+  a.hp = Math.min(a.max, profile?.hp ?? a.max);
+  a.temp = profile?.temp ?? 0;
+  a.status = profile?.conditions ?? "";
+  a.actions = [s?.actions, profile && actionSummary(profile)]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 500000);
   let n = 1;
   while (b.actors.some((x) => x.name === a.name)) a.name = e.name + " " + ++n;
   b.actors.push(a);
