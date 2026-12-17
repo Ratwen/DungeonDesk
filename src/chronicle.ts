@@ -41,7 +41,7 @@ export function progress(
 ) {
   if (!tracks(e) || phase === (e.phase ?? "В работе")) return;
   e.phase = phase;
-  const event = logNote(c, "Событие", e.name + " · " + phase);
+  const event = logNote(c, "Событие", e.name.slice(0, 490000) + " · " + phase);
   event.thread = e.type === "Задача" ? e.thread : e.id;
   event.links = [e.id];
 }
@@ -114,12 +114,16 @@ export function summary(c: Campaign, session: string) {
     }),
   );
   section(
-    "Открытые линии и задания",
+    "Открытые линии и задания на момент составления",
     c.entries
       .filter(activeTrack)
       .map((e) => [e.type, e.name, e.nextStep].filter(Boolean).join(" · ")),
   );
-  return lines.join("\n").trim();
+  const text = lines.join("\n").trim();
+  return text.length > 500000
+    ? text.slice(0, 499900) +
+        "\n\n[Сводка сокращена. Полные записи доступны в журнале.]"
+    : text;
 }
 export function saveRecap(
   c: Campaign,
@@ -128,7 +132,9 @@ export function saveRecap(
   next: string,
   previous?: Entry,
 ) {
-  const n = previous ?? item("note", "Итоги · " + session.name, session.id);
+  const n =
+    previous ??
+    item("note", "Итоги · " + session.name.slice(0, 490000), session.id);
   n.text = text;
   n.type = "Итоги сессии";
   n.nextStep = next;

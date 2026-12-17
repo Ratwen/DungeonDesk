@@ -183,3 +183,24 @@ aside .battle-switch {
 aside .battle-switch[aria-pressed="true"] {
   color: var(--gold);
 }
+
+.at-hand .contact .row button[aria-pressed="true"]:last-child:not(.grow) {
+  background: #26463c;
+  border-color: #588d79;
+}
+.journal .row select {
+  min-width: 0;
+}
+.journal .event p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .journal-tools button {
+    padding: 6px;
+    min-width: 76px;
+  }
+  .at-hand .contact button.grow {
+    background: transparent;
+    border: 0;
+  }
+}

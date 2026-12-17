@@ -11,8 +11,9 @@ type LiveProps = {
   open: (tab: string) => void;
 };
 export function AtHand({ c, scene, visit, save, open }: LiveProps) {
+  const index = new Map(c.entries.map((e) => [e.id, e]));
   const cards = scene.links
-    .map((id) => c.entries.find((e) => e.id === id))
+    .map((id) => index.get(id))
     .filter((e): e is Entry => e?.kind === "card");
   const tasks = c.entries.filter(activeTrack);
   const local = tasks.filter((e) => e.sceneRef === scene.id);
@@ -106,15 +107,26 @@ export function LastTime({
   c: Campaign;
   visit: (id: string) => void;
 }) {
-  const recap = c.entries
-    .filter(
-      (e) =>
-        e.kind === "note" &&
-        e.type === "Итоги сессии" &&
-        e.parent &&
-        e.parent !== c.session,
+  const sessions = c.entries.filter((e) => e.kind === "session");
+  const prior = sessions.slice(
+    0,
+    Math.max(
+      0,
+      sessions.findIndex((s) => s.id === c.session),
+    ),
+  );
+  const recaps = new Map<string, Entry>();
+  for (const e of c.entries)
+    if (
+      e.kind === "note" &&
+      e.type === "Итоги сессии" &&
+      (!recaps.has(e.parent) || recaps.get(e.parent)!.date < e.date)
     )
-    .sort((a, b) => b.date.localeCompare(a.date))[0];
+      recaps.set(e.parent, e);
+  const recap = prior
+    .reverse()
+    .map((s) => recaps.get(s.id))
+    .find(Boolean);
   if (!recap) return null;
   return (
     <details class="previous-game">

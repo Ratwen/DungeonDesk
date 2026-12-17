@@ -1639,3 +1639,81 @@ test("live desk tracks played scenes, meetings and decisions without opening com
     "true",
   );
 });
+
+test("session handoff restores bookmarks, filters the log and carries ongoing tasks", async ({
+  page: p,
+}) => {
+  await click(p, "+ Событие");
+  await p.keyboard.press("Escape");
+  await click(p, "Журнал");
+  await expect(p.locator(".record")).toHaveCount(0);
+  await click(p, "Сценарий");
+  await click(p, "Следующая сцена");
+  await click(p, "Задания");
+  const d = p.getByRole("dialog");
+  await d
+    .getByLabel("Название задания или линии")
+    .fill("Дойти до чайного дома");
+  await d.getByRole("button", { name: "Добавить", exact: true }).click();
+  await click(p, "Закрыть");
+  await click(p, "+ Событие");
+  await d.locator("textarea").fill("Найден пропуск");
+  await click(p, "Готово");
+  await click(p, "Итоги");
+  await d.getByLabel("С чего начать следующую игру").fill("Показать пропуск");
+  await click(p, "Закрыть");
+  await click(p, "Подготовка");
+  await click(p, "Структура сценария");
+  promptNext(p, "Погоня");
+  await click(p, "Сессия");
+  await click(p, "Структура сценария");
+  promptNext(p, "На крыше");
+  await d.getByRole("button", { name: "Сцена", exact: true }).last().click();
+  await click(p, "Проведение");
+  await p.locator(".previous-game summary").click();
+  await expect(p.locator(".previous-game")).toContainText("Показать пропуск");
+  await expect(p.locator(".reminder")).toContainText("Дойти до чайного дома");
+  await click(p, "Хроника");
+  await expect(d.locator(".event")).toHaveCount(0);
+  await d
+    .getByRole("combobox", { name: "Сессия журнала" })
+    .selectOption({ index: 1 });
+  await expect(d.locator(".event")).toContainText("Найден пропуск");
+  await click(p, "Закрыть");
+  await p.locator(".session select").selectOption({ index: 0 });
+  await expect(p.locator("h1")).toHaveText("Рынок фонарей");
+  await expect(p.locator(".previous-game")).toHaveCount(0);
+});
+test("phone journal and scene tools work offline with touch", async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 375, height: 740 },
+  });
+  try {
+    const p = await ctx.newPage();
+    await p.goto("http://127.0.0.1:4217/");
+    await button(p, "Навигация").tap();
+    await saved(p);
+    await button(p, "Навигация").tap();
+    await ctx.setOffline(true);
+    await button(p, "Встреча · Мэй Лин").tap();
+    await button(p, "Итоги").tap();
+    const d = p.getByRole("dialog");
+    await expect(d.getByLabel("Как прошла игра")).toHaveValue(
+      /Встречи\s+- Мэй Лин/,
+    );
+    for (const name of ["Итоги", "Задания", "Хроника"]) {
+      await d.getByRole("button", { name, exact: true }).tap();
+      expect(
+        await d.evaluate((x) => x.scrollWidth - x.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    }
+    await button(p, "Закрыть").tap();
+    await button(p, "Следующая сцена").tap();
+    await expect(p.locator("h1")).toHaveText("Рынок фонарей");
+  } finally {
+    await ctx.close();
+  }
+});

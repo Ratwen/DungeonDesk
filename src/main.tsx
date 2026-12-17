@@ -221,6 +221,18 @@ window.onbeforeunload = (e) => {
   }
 };
 function openModal(m = "") {
+  if (modal === "Быстрая заметка" && m !== modal && quickId) {
+    const draft = by(quickId);
+    quickId = "";
+    if (
+      draft?.kind === "note" &&
+      !draft.text.trim() &&
+      draft.name === "Быстрая заметка"
+    ) {
+      c.entries = c.entries.filter((e) => e !== draft);
+      save();
+    }
+  }
   modal = m;
   redraw();
 }
@@ -979,7 +991,7 @@ function Records() {
             К сцене · {by(e.sceneRef)?.name}
           </button>
         )}
-        {tracks(e) && <TrackFields c={c} e={e} save={save} />}
+        {tracks(e) && !modal && <TrackFields c={c} e={e} save={save} />}
         {e.type === "Итоги сессии" && e.nextStep && (
           <article>
             <b>Следующая игра</b>
@@ -2682,20 +2694,21 @@ function Dialog() {
             {n.sceneRef && <small>{by(n.sceneRef)?.name}</small>}
             <textarea
               autoFocus
+              maxLength={500000}
               rows={7}
               placeholder="Запишите мысль…"
               value={n.text}
               onInput={(e) => {
                 n.text = e.currentTarget.value;
                 n.name =
-                  n.text.split("\n")[0].slice(0, 55) || "Быстрая заметка";
+                  n.text.trim().split("\n")[0].slice(0, 55) ||
+                  "Быстрая заметка";
                 save();
               }}
             />
             <button
               class="primary"
               onClick={() => {
-                quickId = "";
                 openModal();
               }}
             >
