@@ -43,6 +43,7 @@ import {
   VolumeX,
   Swords,
   Dices,
+  Eraser,
   Undo2,
   Trash2,
   X,
@@ -1228,10 +1229,25 @@ function Combat() {
           <Undo2 />
         </button>
       </div>
-      <h3>
-        <Dices />
-        Кости
-      </h3>
+      <div class="row">
+        <h3>
+          <Dices />
+          Кости
+        </h3>
+        <span class="space" />
+        <button
+          disabled={!c.rolls.length}
+          aria-label="Очистить историю бросков"
+          title="Очистить историю бросков"
+          onClick={() => {
+            c.rolls = [];
+            save();
+          }}
+        >
+          <Eraser />
+          Очистить
+        </button>
+      </div>
       <div class="wrap dice">
         {[4, 6, 8, 10, 12, 20, 100].map((n) => (
           <button onClick={() => dice("d" + n)}>d{n}</button>
@@ -1239,10 +1255,27 @@ function Combat() {
       </div>
       <div class="row">
         <input
+          id="dice-input"
           aria-label="Формула"
+          placeholder="2d6+3"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && expr.trim()) dice();
+          }}
           value={expr}
           onInput={(e) => (expr = e.currentTarget.value)}
         />
+        {btn(
+          "Очистить формулу",
+          () => {
+            expr = "";
+            const el = document.getElementById(
+              "dice-input",
+            ) as HTMLInputElement;
+            el.value = "";
+            el.focus();
+          },
+          <X />,
+        )}
         {btn("Бросить", () => dice(), <Dices />, "primary")}
       </div>
       {pick(
@@ -1255,9 +1288,11 @@ function Combat() {
         ],
         (v) => (mode = +v),
       )}
-      {c.rolls.map((s) => (
-        <p>{s}</p>
-      ))}
+      <div class="roll-log" aria-label="История бросков">
+        {c.rolls.map((s) => (
+          <p>{s}</p>
+        ))}
+      </div>
     </>
   );
 }

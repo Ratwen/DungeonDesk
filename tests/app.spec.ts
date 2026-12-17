@@ -1266,3 +1266,24 @@ test("multipart import keeps accepted parts through restart and rejects a differ
   await input.setInputFiles(part(1));
   await expect(p.locator(".selector").first().locator("option")).toHaveCount(3);
 });
+
+test("clear dice input separately from the durable roll log", async ({
+  page: p,
+}) => {
+  const input = p.getByLabel("Формула", { exact: true });
+  await input.fill("2d6+3");
+  await input.press("Enter");
+  await expect(p.locator(".roll-log")).toContainText("2d6+3");
+  await click(p, "Очистить формулу");
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await expect(p.locator(".roll-log p")).toHaveCount(1);
+  await input.fill("1d8");
+  await click(p, "Очистить историю бросков");
+  await expect(input).toHaveValue("1d8");
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await expect(p.locator(".roll-log p")).toHaveCount(0);
+  await expect(button(p, "Очистить историю бросков")).toBeDisabled();
+});
