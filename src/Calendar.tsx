@@ -148,7 +148,7 @@ export function Calendar({
         ))}
       </div>
       <div class="world-grid">
-        <section>
+        <div>
           <Picker w={w} at={at} set={set} />
           <div class="days">
             {Array.from({ length: w.months[month].days }, (_, i) => {
@@ -203,8 +203,8 @@ export function Calendar({
               Добавить событие
             </button>
           </div>
-        </section>
-        <section>
+        </div>
+        <div>
           <h3>События и сроки</h3>
           {!rows.length && (
             <p>
@@ -262,7 +262,7 @@ export function Calendar({
               </article>
             )}
           />
-        </section>
+        </div>
       </div>
       <details>
         <summary>Настроить месяцы</summary>

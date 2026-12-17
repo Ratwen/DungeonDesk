@@ -28,7 +28,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.world section,
+.world-grid > div,
 .date-fields label {
   min-width: 0;
 }
@@ -44,4 +44,15 @@
   .world-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+section.calendar-dialog {
+  width: min(94vw, 940px);
+}
+.date-fields input,
+.date-fields select {
+  min-width: 0;
+  width: 100%;
+}
+.world .days button {
+  position: relative;
 }

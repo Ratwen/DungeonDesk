@@ -293,8 +293,28 @@ const relation = z.object({
   note: z.string().max(500),
 });
 export type Relation = z.infer<typeof relation>;
+export const tableSchema = z.object({
+  id: key,
+  name: z.string().trim().min(1).max(80),
+  rows: z
+    .array(
+      z.object({
+        text: z
+          .string()
+          .trim()
+          .min(1)
+          .max(500)
+          .regex(/^[^\n\r]+$/),
+        weight: z.number().int().min(1).max(999),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+export type RollTable = z.infer<typeof tableSchema>;
 export const schema = z.object({
   relations: z.array(relation).max(5000).optional(),
+  tables: z.array(tableSchema).max(100).optional(),
   world: worldSchema.optional(),
   id: key,
   name: str.min(1),

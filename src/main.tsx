@@ -2640,7 +2640,13 @@ function Dialog() {
       }}
     >
       <section
-        class={modal === "Саундпад" ? "pad-dialog" : ""}
+        class={
+          modal === "Саундпад"
+            ? "pad-dialog"
+            : modal === "Календарь"
+              ? "calendar-dialog"
+              : ""
+        }
         role="dialog"
         aria-modal="true"
         aria-label={modal}

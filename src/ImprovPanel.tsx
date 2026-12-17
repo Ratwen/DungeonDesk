@@ -1,3 +1,4 @@
+import { Tables } from "./TablePanel";
 import { useState } from "preact/hooks";
 import type { Campaign } from "./core";
 import { currentScene } from "./chronicle";
@@ -38,6 +39,9 @@ export function ImprovPanel({
   );
   const [link, attach] = useState(true),
     [error, fail] = useState("");
+  const [tables, show] = useState(false);
+  if (tables)
+    return <Tables c={c} save={save} visit={visit} back={() => show(false)} />;
   const scene = currentScene(c);
   const { idea, style } = draft;
   const actions: Record<string, string> = {
@@ -99,6 +103,9 @@ export function ImprovPanel({
   return (
     <div class="journal improv">
       <div class="idea-tabs">
+        <button style={{ gridColumn: "1/-1" }} onClick={() => show(true)}>
+          Мои таблицы
+        </button>
         {kinds.map((k) => (
           <button
             aria-pressed={idea.kind === k}

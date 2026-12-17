@@ -523,3 +523,17 @@ test("directional relationships, change history and archive validation", async (
   c.relations![0].to = a.id;
   await expect(inspect(pack([c], []))).rejects.toThrow("связь");
 });
+
+import { parseTable, drawRow } from "../src/tables";
+test("weighted tables cover each interval and round-trip", async () => {
+  const parsed = parseTable("road", "Дорога", "3 | Пыль\r\n\nТуман");
+  if (!parsed.success) throw Error();
+  const t = parsed.data;
+  expect(drawRow(t, () => 0.749).text).toBe("Пыль");
+  expect(drawRow(t, () => 0.75)).toEqual({ text: "Туман", total: 4, roll: 4 });
+  for (const line of ["0 | a", "1.5 | b", "9999 | c", "3 | "])
+    expect(parseTable("road", "Дорога", line).success).toBe(false);
+  const c = demo();
+  c.tables = [t];
+  expect((await inspect(pack([c], [])))[0].c.tables).toEqual([t]);
+});

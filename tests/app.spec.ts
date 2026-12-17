@@ -1859,6 +1859,15 @@ test("consequence can wait for a session that has not been created yet", async (
 
 test("world calendar reminders and chronicle", async ({ page: p }) => {
   await click(p, "Календарь");
+  const modal = p.getByRole("dialog");
+  await modal.locator(".days button").nth(4).click();
+  await expect(modal.getByLabel("День", { exact: true })).toHaveValue("5");
+  await click(p, "Сегодня");
+  await p.setViewportSize({ width: 360, height: 720 });
+  await expect
+    .poll(() => modal.evaluate((e) => e.scrollWidth - e.clientWidth))
+    .toBe(0);
+  await p.setViewportSize({ width: 1280, height: 800 });
   await p.getByLabel("Название события").fill("День ветра");
   await click(p, "Добавить событие");
   await click(p, "+1 день");
@@ -1894,4 +1903,19 @@ test("world relationships with party persist", async ({ page: p }) => {
   await expect(
     d.getByText(/Группа игроков · Союз · Спасли брата/),
   ).toBeVisible();
+});
+
+test("world custom table offline to journal", async ({ page: p }) => {
+  await p.context().setOffline(true);
+  await p.keyboard.press("Alt+i");
+  await click(p, "Мои таблицы");
+  await click(p, "Новая таблица");
+  await p.getByLabel("Название таблицы").fill("Городские слухи");
+  await p.getByLabel("Варианты", { exact: true }).fill("2 | Пропал гонец");
+  await click(p, "Сохранить таблицу");
+  await click(p, "Городские слухи");
+  await expect(p.getByLabel("Результат таблицы")).toHaveValue("Пропал гонец");
+  await click(p, "В журнал");
+  await click(p, "Открыть запись");
+  await expect(p.getByRole("heading", { name: "Пропал гонец" })).toBeVisible();
 });

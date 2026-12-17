@@ -216,6 +216,7 @@ export async function inspect(data: Blob) {
       c.templates,
       c.world?.events ?? [],
       c.relations ?? [],
+      c.tables ?? [],
     ])
       if (new Set(rows.map((r) => r.id)).size !== rows.length)
         throw Error("Повтор идентификатора");
