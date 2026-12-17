@@ -92,6 +92,7 @@ try {
   await click("Ночной лагерь");
   await click("Лес");
   await click("Сценарий");
+  await click("Открыть бой");
   const started = Date.now();
   let last = 0,
     samples = 0;
