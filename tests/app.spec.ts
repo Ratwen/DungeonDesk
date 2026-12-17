@@ -1119,3 +1119,35 @@ test("Android workspace survives abrupt Chromium renderer loss without pagehide"
   await click(fresh, "Готово");
   await fresh.close();
 });
+
+test("map overview navigation, pin visibility and high zoom region", async ({
+  page: p,
+}) => {
+  await click(p, "Карты");
+  await p.locator("input[type=file]").setInputFiles("public/icon-512.png");
+  await p.locator(".record").click();
+  await expect(button(p, "Детали")).toBeEnabled();
+  await click(p, "Метка");
+  await p.locator(".atlas").click();
+  await p.getByLabel("Категория", { exact: true }).first().fill("Тайники");
+  await p.getByLabel("Категория меток").selectOption("Тайники");
+  await click(p, "Скрыть метки");
+  await expect(p.locator(".atlas .primary")).toHaveCount(0);
+  await click(p, "Показать метки");
+  await expect(p.locator(".atlas .primary")).toHaveCount(1);
+  await click(p, "Мини-карта");
+  await click(p, "Детали");
+  await expect(button(p, "Обзор")).toBeEnabled();
+  for (let i = 0; i < 4; i++) await click(p, "+");
+  await expect(p.locator(".map-region")).toBeVisible();
+  await p.locator(".map-mini").click({ position: { x: 12, y: 12 } });
+  await expect
+    .poll(() =>
+      p
+        .locator(".atlas>div")
+        .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41),
+    )
+    .toBeGreaterThan(0);
+  await click(p, "Сброс");
+  await expect(p.locator(".map-region")).toHaveCount(0);
+});

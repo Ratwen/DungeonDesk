@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "preact/hooks";
 import { blob, saveFile, safeName } from "./db";
 import type { Asset, Campaign } from "./core";
 import { smallMemory } from "./memory";
-import { preview } from "./images";
+import { preview, region } from "./images";
 import { Markdown } from "./markdown";
 export default function Atlas({
   c,
@@ -20,6 +20,13 @@ export default function Atlas({
     [selected, select] = useState(-1);
   const [detail, details] = useState(false),
     [ready, loaded] = useState(false);
+  const [mini, showMini] = useState(false),
+    [category, filter] = useState(""),
+    [hidePins, hide] = useState(false);
+  const [thumb, setThumb] = useState(""),
+    [box, bounds] = useState([0, 0, 1, 1]),
+    [resize, refresh] = useState(0);
+  const [crop, setCrop] = useState<Awaited<ReturnType<typeof region>>>();
   const [problem, fail] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null),
     origin = useRef([0, 0]),
@@ -59,6 +66,70 @@ export default function Atlas({
       if (target) target.width = target.height = 1;
     };
   }, [detail]);
+  useEffect(() => {
+    if (!ready || !canvas.current) return;
+    const el = canvas.current;
+    const update = () => refresh((n) => n + 1);
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", update);
+      return () => window.removeEventListener("resize", update);
+    }
+    const watcher = new ResizeObserver(update);
+    watcher.observe(el.parentElement!.parentElement!);
+    return () => watcher.disconnect();
+  }, [ready]);
+  useEffect(() => {
+    if (!ready || !canvas.current || !mini) return;
+    const el = canvas.current,
+      t = document.createElement("canvas");
+    const scale = 200 / Math.max(el.width, el.height);
+    t.width = Math.max(1, Math.round(el.width * scale));
+    t.height = Math.max(1, Math.round(el.height * scale));
+    t.getContext("2d")!.drawImage(el, 0, 0, t.width, t.height);
+    setThumb(t.toDataURL());
+  }, [ready, mini, detail]);
+  useEffect(() => {
+    setCrop(undefined);
+    if (!ready || !canvas.current) return;
+    const el = canvas.current,
+      rect = el.getBoundingClientRect(),
+      outer = el.parentElement!.parentElement!.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const area = [
+      (outer.left - rect.left) / rect.width,
+      (outer.top - rect.top) / rect.height,
+      (outer.right - rect.left) / rect.width,
+      (outer.bottom - rect.top) / rect.height,
+    ].map((n) => Math.max(0, Math.min(1, n)));
+    bounds(area);
+    if (!detail || v.zoom < 2 || typeof createImageBitmap === "undefined")
+      return;
+    let alive = true,
+      url = "";
+    const timer = setTimeout(() => {
+      void region(c, f.id, area, () => alive)
+        .then((tile) => {
+          if (!tile) return;
+          url = tile.url;
+          if (alive) setCrop(tile);
+          else URL.revokeObjectURL(url);
+        })
+        .catch(() => {
+          /* Keep the overview if the decoder cannot crop. */
+        });
+    }, 240);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [ready, detail, v.zoom, v.x, v.y, resize]);
+  function center(x: number, y: number) {
+    const r = canvas.current!.getBoundingClientRect();
+    v.x = (0.5 - x) * r.width;
+    v.y = (0.5 - y) * r.height;
+    save();
+  }
   function zoom(n: number) {
     v.zoom = Math.max(0.25, Math.min(8, n));
   }
@@ -97,6 +168,13 @@ export default function Atlas({
               onClick={() => details(!detail)}
             >
               {detail ? "Обзор" : "Детали"}
+            </button>
+            <button
+              disabled={!ready}
+              aria-pressed={mini}
+              onClick={() => showMini(!mini)}
+            >
+              Мини-карта
             </button>
             <small role="status">
               {ready
@@ -194,9 +272,24 @@ export default function Atlas({
               }}
             >
               <canvas aria-label={f.name} ref={canvas} />
+              {crop && (
+                <img
+                  class="map-region"
+                  alt=""
+                  src={crop.url}
+                  style={{
+                    left: crop.left * 100 + "%",
+                    top: crop.top * 100 + "%",
+                    width: crop.width * 100 + "%",
+                    height: crop.height * 100 + "%",
+                  }}
+                />
+              )}
               {v.pins.map(
                 (p, i) =>
-                  !p.hidden && (
+                  !hidePins &&
+                  !p.hidden &&
+                  (!category || p.category === category) && (
                     <button
                       style={{
                         position: "absolute",
@@ -214,15 +307,68 @@ export default function Atlas({
                   ),
               )}
             </div>
-          </div>
-          <div class="wrap">
-            {v.pins.map((p, i) => (
-              <button onClick={() => select(i)}>
-                {i + 1}. {p.name}
-                {p.hidden ? " · скрыта" : ""}
-                {p.category ? " · " + p.category : ""}
+            {mini && ready && thumb && (
+              <button
+                class="map-mini"
+                aria-label="Перейти по мини-карте"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  if (!e.detail) center(0.5, 0.5);
+                  else
+                    center(
+                      (e.clientX - r.left) / r.width,
+                      (e.clientY - r.top) / r.height,
+                    );
+                }}
+              >
+                <img src={thumb} alt="" />
+                <span
+                  style={{
+                    left: box[0] * 100 + "%",
+                    top: box[1] * 100 + "%",
+                    width: (box[2] - box[0]) * 100 + "%",
+                    height: (box[3] - box[1]) * 100 + "%",
+                  }}
+                />
               </button>
-            ))}
+            )}
+          </div>
+          {!!v.pins.length && (
+            <div class="wrap">
+              <button aria-pressed={hidePins} onClick={() => hide(!hidePins)}>
+                {hidePins ? "Показать метки" : "Скрыть метки"}
+              </button>
+              <select
+                aria-label="Категория меток"
+                value={category}
+                onChange={(e) => filter(e.currentTarget.value)}
+              >
+                <option value="">Все категории меток</option>
+                {[
+                  ...new Set(v.pins.map((p) => p.category).filter(Boolean)),
+                ].map((name) => (
+                  <option value={name}>{name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div class="wrap">
+            {v.pins.map(
+              (p, i) =>
+                (!category || category === p.category) && (
+                  <button
+                    onClick={() => {
+                      select(i);
+                      if (ready) center(p.x, p.y);
+                    }}
+                  >
+                    {i + 1}. {p.name}
+                    {p.hidden ? " · скрыта" : ""}
+                    {p.category ? " · " + p.category : ""}
+                  </button>
+                ),
+            )}
           </div>
           {pin && (
             <article>
@@ -232,6 +378,7 @@ export default function Atlas({
                   <input
                     value={pin[k]}
                     onInput={(e) => {
+                      if (k === "category") filter("");
                       pin[k] = e.currentTarget.value;
                       save();
                     }}
@@ -265,6 +412,7 @@ export default function Atlas({
               </button>
               <button
                 onClick={() => {
+                  filter("");
                   v.pins.splice(selected, 1);
                   select(-1);
                   save();

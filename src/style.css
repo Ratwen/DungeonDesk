@@ -847,3 +847,36 @@ legend {
 .resume-audio {
   z-index: 11;
 }
+
+.atlas {
+  position: relative;
+}
+.map-region {
+  position: absolute;
+  pointer-events: none;
+}
+.map-mini {
+  display: block;
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 0;
+  border: 1px solid #d5b882;
+  overflow: hidden;
+  box-shadow: 0 2px 9px #000b;
+  max-width: 32%;
+  background: #18191d;
+}
+.map-mini img {
+  display: block;
+  max-width: 100%;
+  max-height: 14vh;
+  pointer-events: none;
+}
+.map-mini span {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #f4cf85;
+  background: #d5b88233;
+  pointer-events: none;
+}

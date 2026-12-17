@@ -199,3 +199,61 @@ export function Illustration({
     </span>
   );
 }
+
+// Serialize crops with preview decoding. Skip stale requests after a pan or navigation.
+export function region(
+  c: Campaign,
+  id: string,
+  box: number[],
+  alive: () => boolean,
+) {
+  const task = queue.then(async () => {
+    if (!alive()) return;
+    const file = await blob(c, id),
+      [w, h] = await measure(file);
+    const [l, t, r, b] = box;
+    const x = Math.floor(l * w),
+      y = Math.floor(t * h);
+    const width = Math.ceil(r * w) - x,
+      height = Math.ceil(b * h) - y;
+    if (!alive() || width < 1 || height < 1) return;
+    const scale = Math.min(
+      1,
+      (smallMemory ? 1280 : 1920) / Math.max(width, height),
+    );
+    const bit = await createImageBitmap(file, x, y, width, height, {
+      resizeWidth: Math.max(1, Math.round(width * scale)),
+      resizeHeight: Math.max(1, Math.round(height * scale)),
+      resizeQuality: "high",
+    });
+    try {
+      if (!alive()) return;
+      const tile = document.createElement("canvas");
+      tile.width = bit.width;
+      tile.height = bit.height;
+      try {
+        tile.getContext("2d")!.drawImage(bit, 0, 0);
+        const data = await new Promise<Blob | null>((resolve) =>
+          tile.toBlob(resolve, "image/webp", 0.96),
+        );
+        if (data && alive())
+          return {
+            url: URL.createObjectURL(data),
+            left: x / w,
+            top: y / h,
+            width: width / w,
+            height: height / h,
+          };
+      } finally {
+        tile.width = tile.height = 1;
+      }
+    } finally {
+      bit.close();
+    }
+  });
+  queue = task.then(
+    () => {},
+    () => {},
+  );
+  return task;
+}
