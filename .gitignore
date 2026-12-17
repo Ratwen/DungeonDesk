@@ -12,3 +12,4 @@ android/build/
 *.keystore
 *.jks
 *.p12
+packages/

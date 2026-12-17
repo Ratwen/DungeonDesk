@@ -1,0 +1,92 @@
+name: DungeonDesk
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish current main version
+        default: false
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install chromium --only-shell
+      - run: npm run e2e
+      - run: npm run test:audio
+      - name: Compile Windows launcher and test without Node
+        run: |
+          & "$env:SystemRoot\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /optimize+ /out:DungeonDesk.exe Launcher.cs
+          if ($LASTEXITCODE) { exit 1 }
+          ./tests/windows.ps1
+      - name: Package Windows and web
+        run: ./release.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-web
+          path: packages/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: checks
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
+      (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v'))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency: release-dungeondesk
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-web
+          path: packages
+      - name: Check version, APK signature and web assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(node -p "require('./package.json').version")
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "$GITHUB_REF_NAME" == "v$v" ]]
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$(git log -1 --format=%s)" == "Release v$v" ]]
+          fi
+          apk="packages/DungeonDesk-Android-$v.apk"
+          gh api "repos/$GITHUB_REPOSITORY/contents/DungeonDesk-$v.apk?ref=signed-android" -H "Accept: application/vnd.github.raw+json" > "$apk"
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --print-certs "$apk" > "$RUNNER_TEMP/cert"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 7d021ac866ae7d16836e3b73d7c5ffc8ae6404d233a0b418c49f9d967331916e' "$RUNNER_TEMP/cert"
+          "$(dirname "$tools")/aapt" dump badging "$apk" > "$RUNNER_TEMP/manifest"
+          grep '^package: name=.io.dungeondesk.app.' "$RUNNER_TEMP/manifest" | grep -F "versionName='$v'"
+          unzip -q "packages/DungeonDesk-Web-$v.zip" -d "$RUNNER_TEMP/web"
+          unzip -q "$apk" 'assets/*' -d "$RUNNER_TEMP/android"
+          diff -qr "$RUNNER_TEMP/web" "$RUNNER_TEMP/android/assets"
+          (cd packages && sha256sum *.zip *.apk > SHA256SUMS.txt)
+          gh release create "v$v" packages/* --target "$GITHUB_SHA" --title "DungeonDesk $v" --generate-notes
