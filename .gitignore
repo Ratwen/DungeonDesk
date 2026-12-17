@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.ddesk
+.env*
+*.log
+DungeonDesk.exe
+*.ddpart
+android/build/
+*.apk
+*.keystore
+*.jks
+*.p12
