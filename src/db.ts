@@ -9,7 +9,15 @@ export type Snapshot = {
   created: number;
   data: Blob;
 };
-export type Staged = { slot: string; token: string; name: string; data: Blob };
+export type Staged = {
+  slot: string;
+  token: string;
+  name: string;
+  data: Blob;
+  group?: string;
+  count?: number;
+  parts?: { index: number; data: Blob }[];
+};
 export const db = new Dexie("DungeonDesk") as Dexie & {
   snapshots: Table<Snapshot, string>;
   staged: Table<Staged, string>;
@@ -282,8 +290,72 @@ export async function inspect(data: Blob) {
     for (const f of r.files) await validateFile(f.data, f.data.type);
   return result;
 }
-export async function restore(rows: Awaited<ReturnType<typeof inspect>>) {
-  await db.transaction("rw", db.campaigns, db.files, async () => {
+export async function stage(files: File[]): Promise<Staged> {
+  const slot = "backup",
+    token = id();
+  if (files.length === 1 && !files[0].name.toLowerCase().endsWith(".ddpart")) {
+    const entry = { slot, token, name: files[0].name, data: files[0].slice() };
+    try {
+      await db.staged.add(entry);
+    } catch (e) {
+      if (await db.staged.get(slot))
+        throw Error("Сначала завершите предыдущий импорт в разделе «Кампании»");
+      throw e;
+    }
+    return entry;
+  }
+  const chunks = await Promise.all(
+    files.map(async (file) => {
+      const h = await file.slice(0, 36).text();
+      if (!/^DDP1[a-f0-9]{24}\d{8}$/.test(h))
+        throw Error("Выберите части одной копии");
+      const index = +h.slice(28, 32),
+        count = +h.slice(32);
+      if (index < 1 || index > count) throw Error("Неверный номер части");
+      return { index, count, group: h.slice(4, 28), data: file.slice() };
+    }),
+  );
+  return db.transaction("rw", db.staged, async () => {
+    const entry: Staged = (await db.staged.get(slot)) ?? {
+      slot,
+      token,
+      name: files[0].name,
+      data: new Blob(),
+      group: chunks[0].group,
+      count: chunks[0].count,
+      parts: [],
+    };
+    for (const part of chunks) {
+      if (
+        !entry.parts ||
+        entry.group !== part.group ||
+        entry.count !== part.count
+      )
+        throw Error(
+          "Выберите части одной копии или отмените предыдущий импорт",
+        );
+      if (entry.parts.some((p) => p.index === part.index))
+        throw Error("Эта часть уже загружена · " + part.index);
+      entry.parts.push({ index: part.index, data: part.data });
+    }
+    entry.token = token;
+    await db.staged.put(entry);
+    return entry;
+  });
+}
+export async function discard(token: string) {
+  await db.transaction("rw", db.staged, async () => {
+    if ((await db.staged.get("backup"))?.token !== token)
+      throw Error("Состояние импорта изменилось");
+    await db.staged.delete("backup");
+  });
+}
+export async function restore(
+  rows: Awaited<ReturnType<typeof inspect>>,
+  token?: string,
+) {
+  await db.transaction("rw", db.campaigns, db.files, db.staged, async () => {
+    if (token) await discard(token);
     for (const r of rows) {
       await db.campaigns.add(r.c);
       await db.files.bulkAdd(r.files);

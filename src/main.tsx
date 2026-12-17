@@ -1,3 +1,5 @@
+import { liveQuery } from "dexie";
+import { stage, discard, type Staged } from "./db";
 import { forgetMarker, edited, Snapshots, startSnapshots } from "./snapshots";
 import { checkpoint, recover } from "./recovery";
 import { touchRange } from "./touch";
@@ -1320,12 +1322,26 @@ function images() {
   return c.files.filter((f) => f.mime.startsWith("image"));
 }
 const audio = () => c.files.filter((f) => f.mime.startsWith("audio"));
-async function upload(file: File, kind: string) {
-  const target = c;
-  if (kind === "backup") {
-    const rows = await inspect(file);
+let importing = false;
+async function importCopy(input: File[] | Staged) {
+  if (importing) throw Error("Импорт уже идёт");
+  importing = true;
+  redraw();
+  try {
+    const job = Array.isArray(input) ? await stage(input) : input;
+    if (job.parts && job.parts.length !== job.count) return;
+    const file = job.parts
+      ? await join(job.parts.map((p) => p.data))
+      : job.data;
+    let rows: Awaited<ReturnType<typeof inspect>>;
+    try {
+      rows = await inspect(file);
+    } catch (e) {
+      await discard(job.token);
+      throw e;
+    }
     if (
-      confirm(
+      !confirm(
         "Восстановить как новые кампании?\n" +
           rows
             .map(
@@ -1342,12 +1358,72 @@ async function upload(file: File, kind: string) {
           " МиБ",
       )
     ) {
-      await restore(rows);
-      all.push(...rows.map((r) => r.c));
-      await switchTo(rows[0].c);
+      await discard(job.token);
+      return;
     }
-    return;
+    await pending;
+    if (dirty) throw Error("Сохраните изменения перед импортом");
+    await restore(rows, job.token);
+    all.push(...rows.map((r) => r.c));
+    await switchTo(rows[0].c);
+  } finally {
+    importing = false;
+    redraw();
   }
+}
+function ResumeImport() {
+  const [job, set] = useState<Staged>();
+  useEffect(() => {
+    const sub = liveQuery(() => db.staged.get("backup")).subscribe({
+      next: set,
+      error: fail,
+    });
+    return () => sub.unsubscribe();
+  }, []);
+  if (importing)
+    return page === 6 ? (
+      <p role="status">Проверка и восстановление архива…</p>
+    ) : null;
+  if (!job) return null;
+  if (page !== 6)
+    return (
+      <button onClick={() => go(6)}>Незавершённый импорт · Кампании</button>
+    );
+  const received = new Set(job.parts?.map((p) => p.index));
+  const missing = job.parts
+    ? Array.from({ length: job.count! }, (_, i) => i + 1).filter(
+        (n) => !received.has(n),
+      )
+    : [];
+  return (
+    <article>
+      <h3>Незавершённый импорт</h3>
+      <p>{job.name}</p>
+      {missing.length ? (
+        <p>
+          Через «Восстановить» добавьте недостающие части ·{" "}
+          {missing.slice(0, 24).join(", ")}
+          {missing.length > 24 ? "…" : ""}
+        </p>
+      ) : (
+        <button onClick={() => importCopy(job).catch(fail)}>
+          Продолжить импорт
+        </button>
+      )}
+      <button
+        onClick={() => {
+          if (confirm("Удалить временные данные импорта?"))
+            void discard(job.token).catch(fail);
+        }}
+      >
+        Отменить импорт
+      </button>
+    </article>
+  );
+}
+async function upload(file: File, kind: string) {
+  const target = c;
+  if (kind === "backup") return importCopy([file]);
   const ext = file.name.split(".").pop()!.toLowerCase(),
     mime = types[ext];
   if (
@@ -1428,14 +1504,9 @@ function Upload({ title, kind }: { title: string; kind: string }) {
         onChange={(e) => {
           const target = c;
           const files = Array.from(e.currentTarget.files || []);
-          if (
-            kind === "backup" &&
-            files.some((f) => f.name.endsWith(".ddpart"))
-          ) {
+          if (kind === "backup" && files.length) {
             e.currentTarget.value = "";
-            join(files)
-              .then((b) => upload(new File([b], "backup.ddesk"), kind))
-              .catch(fail);
+            imports = imports.then(() => importCopy(files)).catch(fail);
             return;
           }
           for (const file of files)
@@ -2435,6 +2506,7 @@ function App() {
             page + "-" + c.id + "-" + c.active + "-" + selected + "-" + fileId
           }
         >
+          <ResumeImport />
           <View />
         </main>
         {right && (

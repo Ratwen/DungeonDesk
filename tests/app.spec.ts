@@ -1204,3 +1204,65 @@ test("failed rotation keeps the previous three backups", async ({
   await click(p, "Кампании");
   await expect(button(p, "Скачать копию")).toHaveCount(3);
 });
+
+test("interrupted import rolls back and resumes exactly once after reload", async ({
+  page: p,
+}) => {
+  await click(p, "Карты");
+  await p.locator("input[type=file]").setInputFiles("public/icon-512.png");
+  await p.locator(".record").waitFor();
+  await click(p, "Кампании");
+  const download = p.waitForEvent("download");
+  await click(p, "Экспорт кампании");
+  const file = await (await download).path();
+  await p.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args: Parameters<typeof add>) {
+      if (this.name === "files") throw Error("Прерывание");
+      return add.apply(this, args);
+    };
+  });
+  promptNext(p, "");
+  await p.locator("input[type=file]").setInputFiles(file);
+  await expect(p.getByRole("alert")).toBeVisible();
+  await p.reload();
+  await saved(p);
+  await expect(p.locator(".selector").first().locator("option")).toHaveCount(2);
+  await click(p, "Незавершённый импорт · Кампании");
+  promptNext(p, "");
+  await click(p, "Продолжить импорт");
+  await expect(p.locator(".selector").first().locator("option")).toHaveCount(3);
+  await p.reload();
+  await saved(p);
+  await expect(button(p, "Незавершённый импорт · Кампании")).toHaveCount(0);
+  await click(p, "Карты");
+  await p.locator(".thumb img").waitFor();
+});
+test("multipart import keeps accepted parts through restart and rejects a different set", async ({
+  page: p,
+}) => {
+  await click(p, "Кампании");
+  const download = p.waitForEvent("download");
+  await click(p, "Экспорт кампании");
+  const file = readFileSync(await (await download).path());
+  const part = (index: number, group = "a") => ({
+    name: index + ".ddpart",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.concat([
+      Buffer.from("DDP1" + group.repeat(24) + "000" + index + "0002"),
+      index === 1 ? file.subarray(0, 200) : file.subarray(200),
+    ]),
+  });
+  const input = p.locator("input[type=file]");
+  await input.setInputFiles(part(2));
+  await expect(p.getByText(/недостающие части · 1/)).toBeVisible();
+  await p.reload();
+  await saved(p);
+  await click(p, "Кампании");
+  await input.setInputFiles(part(1, "b"));
+  await expect(p.getByRole("alert")).toContainText("одной копии");
+  await click(p, "Закрыть");
+  promptNext(p, "");
+  await input.setInputFiles(part(1));
+  await expect(p.locator(".selector").first().locator("option")).toHaveCount(3);
+});
