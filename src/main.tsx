@@ -5,6 +5,7 @@ import {
   resumeScene,
   tracks,
 } from "./chronicle";
+import { ImprovPanel } from "./ImprovPanel";
 import { OutcomeEditor, ReminderList } from "./Consequences";
 import { Journal, TrackFields, pages as journalTabs } from "./Journal";
 import { AtHand, SceneList, LastTime } from "./Live";
@@ -455,6 +456,9 @@ function Editor({ e }: { e: Entry }) {
           (v) => (e.sceneRef = v || undefined),
         )}
       {inputs({ text: "Описание · Markdown" })}
+      {(note || card) &&
+        !!e.secret &&
+        field("Скрытая деталь", e.secret, (v) => (e.secret = v), true)}
       {note && (e.type === "Решение" || !!e.outcomes?.length) && (
         <OutcomeEditor c={c} note={e} save={save} />
       )}
@@ -797,6 +801,9 @@ function Scenario() {
                   + Событие
                 </button>
                 <button onClick={() => quick("Решение")}>+ Решение</button>
+                <button onClick={() => openModal("Импровизация")}>
+                  Импровизация
+                </button>
                 {journalTabs
                   .filter((tab) => tab !== "Последствия")
                   .map((tab) => (
@@ -994,6 +1001,12 @@ function Records() {
         <Media k={e.image} />
         <Markdown text={e.text} />
         <Markdown text={e.fields} />
+        {e.secret && (
+          <details class="secret">
+            <summary>Для мастера</summary>
+            <Markdown text={e.secret} />
+          </details>
+        )}
         {!card && e.sceneRef && by(e.sceneRef) && (
           <button onClick={() => visit(e.sceneRef!)}>
             К сцене · {by(e.sceneRef)?.name}
@@ -1065,6 +1078,7 @@ function Records() {
     <>
       <div class="wrap">
         <h2>{ru.nav[page]}</h2>
+        <button onClick={() => openModal("Импровизация")}>Импровизация</button>
         <button
           class="primary"
           onClick={() => add(kind, card ? "" : c.session)}
@@ -2626,7 +2640,9 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {journalTabs.includes(modal) ? (
+        {modal === "Импровизация" ? (
+          <ImprovPanel c={c} save={save} visit={visit} />
+        ) : journalTabs.includes(modal) ? (
           <Journal
             tab={modal}
             c={c}
@@ -2985,7 +3001,10 @@ function App() {
 window.onkeydown = (e) => {
   if (e.key === "Escape") openModal();
   if (!e.altKey || modal) return;
-  if (e.code === "KeyN") quick();
+  if (e.code === "KeyI") {
+    e.preventDefault();
+    openModal("Импровизация");
+  } else if (e.code === "KeyN") quick();
   else if (e.code === "KeyS") openModal("Саундпад");
   else if (e.code === "KeyI") toggleRight();
   else if (/^[1-8]$/.test(e.key)) go(+e.key - 1);

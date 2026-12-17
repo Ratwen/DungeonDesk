@@ -224,3 +224,42 @@ aside .battle-switch[aria-pressed="true"] {
 .consequences button {
   min-height: 44px;
 }
+
+.idea-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.idea-tabs button,
+.improv .row button,
+.improv .wrap button {
+  padding: 6px;
+  justify-content: center;
+}
+.idea-tabs button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #171618;
+}
+.improv .wrap button {
+  flex: auto;
+}
+.improv label.row input[type="checkbox"] {
+  width: 22px;
+  flex: none;
+}
+.improv .row label {
+  min-width: 0;
+}
+.improv article label {
+  margin: 5px 0;
+}
+.improv article input:disabled,
+.improv article textarea:disabled {
+  opacity: 1;
+  color: #e8e3db;
+}
+@media (max-width: 390px) {
+  .improv .row button svg {
+    display: none;
+  }
+}

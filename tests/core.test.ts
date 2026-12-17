@@ -428,3 +428,37 @@ test("consequences trigger by linked card, session or scene and only played even
   );
   expect((await inspect(new Blob([old])))[0].c.name).toBe("Дарук");
 });
+
+import {
+  generate,
+  keepIdea,
+  kinds,
+  settings,
+  destinations,
+  styles,
+} from "../src/improv";
+test("improv combinations archive cleanly and private hooks stay out of recaps", async () => {
+  const c = demo(),
+    scene = c.entries.find((e) => e.id === c.active)!;
+  for (const place of settings)
+    for (const kind of kinds)
+      for (const i of styles.keys()) {
+        const a = generate(kind, place, i, () => 0.999);
+        expect(a.name.length).toBeGreaterThan(1);
+        for (const as of destinations(kind)) {
+          const e = keepIdea(c, a, as, true);
+          if (e.kind === "card") expect(scene.links).toContain(e.id);
+          else expect(e.parent).toBe(c.session);
+          if (a.secret) expect(summary(c, c.session)).not.toContain(a.secret);
+        }
+      }
+  expect((await inspect(await seal([c], [])))[0].c.entries.length).toBe(
+    c.entries.length,
+  );
+  expect(c.active).toBe(scene.id);
+  const loose = keepIdea(c, generate("NPC", "Город", 0), "NPC", false);
+  expect(scene.links).not.toContain(loose.id);
+  expect(() =>
+    keepIdea(c, generate("Слух", "Город", 0), "NPC", true),
+  ).toThrow();
+});

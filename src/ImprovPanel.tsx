@@ -1,0 +1,230 @@
+import { useState } from "preact/hooks";
+import type { Campaign } from "./core";
+import { currentScene } from "./chronicle";
+import {
+  generate,
+  settings,
+  kinds,
+  styles,
+  destinations,
+  keepIdea,
+  type Idea,
+  type Place,
+  type Kind,
+} from "./improv";
+import { Dices, ArrowLeft, Check } from "lucide-preact";
+
+type Draft = { idea: Idea; style: number; saved?: string };
+// Scratch history is scoped to the current campaign and never written to backups.
+let owner: string | undefined;
+let recent: Draft[] = [];
+export function ImprovPanel({
+  c,
+  save,
+  visit,
+}: {
+  c: Campaign;
+  save: () => void;
+  visit: (id: string) => void;
+}) {
+  if (owner !== c.id) {
+    owner = c.id;
+    recent = [];
+  }
+  const [draft, set] = useState<Draft>(
+    () => recent[0] ?? { idea: generate("NPC", "Город", 0), style: 0 },
+  );
+  const [link, attach] = useState(true),
+    [error, fail] = useState("");
+  const scene = currentScene(c);
+  const { idea, style } = draft;
+  const actions: Record<string, string> = {
+    NPC: "Сохранить NPC",
+    Локация: "Сохранить локацию",
+    Заметка: "В журнал",
+    Задача: "Создать задание",
+    Событие: "Записать событие",
+    Сцена: "Добавить сцену",
+  };
+  const saved = c.entries.find((e) => e.id === draft.saved);
+  const card = destinations(idea.kind).length === 1;
+  function update(next: Draft) {
+    recent = [next, ...recent.slice(1)];
+    set(next);
+    fail("");
+  }
+  function roll(
+    kind: Kind = idea.kind,
+    place: Place = idea.place,
+    origin = style,
+  ) {
+    let next = generate(kind, place, origin);
+    for (let i = 0; i < 6 && next.name === idea.name; i++)
+      next = generate(kind, place, origin);
+    recent = [draft, ...recent.slice(1, 11)];
+    if (kind === "NPC" && idea.kind === "Имя" && !saved && idea.name.trim())
+      next.name = idea.name;
+    recent.unshift({ idea: next, style: origin });
+    set(recent[0]);
+    fail("");
+  }
+  function input(
+    key: Exclude<keyof Idea, "place" | "kind">,
+    label: string,
+    long = false,
+  ) {
+    const props = {
+      value: idea[key],
+      disabled: !!saved,
+      maxLength: key === "name" ? 120 : 4000,
+      onInput: (e: Event) =>
+        update({
+          ...draft,
+          idea: { ...idea, [key]: (e.target as HTMLInputElement).value },
+        }),
+    };
+    return (
+      <label>
+        {label}
+        {long ? <textarea rows={3} {...props} /> : <input {...props} />}
+      </label>
+    );
+  }
+  return (
+    <div class="journal improv">
+      <div class="idea-tabs">
+        {kinds.map((k) => (
+          <button
+            aria-pressed={idea.kind === k}
+            onClick={() => {
+              if (k !== idea.kind) roll(k);
+            }}
+          >
+            {k}
+          </button>
+        ))}
+      </div>
+      <div class="row">
+        {idea.kind !== "Имя" && (
+          <label>
+            Обстановка
+            <select
+              value={idea.place}
+              onChange={(e) => roll(idea.kind, e.currentTarget.value as Place)}
+            >
+              {settings.map((s) => (
+                <option>{s}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {card && (
+          <label>
+            Стиль имён
+            <select
+              value={style}
+              onChange={(e) =>
+                roll(idea.kind, idea.place, +e.currentTarget.value)
+              }
+            >
+              {styles.map((s, i) => (
+                <option value={i}>{s}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <div class="row">
+        <button
+          disabled={recent.length < 2}
+          onClick={() => {
+            recent.shift();
+            set(recent[0]);
+            fail("");
+          }}
+        >
+          <ArrowLeft />
+          Предыдущий
+        </button>
+        <button onClick={() => roll()}>
+          <Dices />
+          Ещё вариант
+        </button>
+      </div>
+      <article>
+        {input(
+          "name",
+          idea.kind === "Имя" || idea.kind === "NPC"
+            ? "Имя персонажа"
+            : "Название",
+        )}
+        {idea.kind === "NPC" && (
+          <>
+            {input("role", "Занятие")}
+            {input("voice", "Манера речи")}
+            {input("goal", "Цель")}
+          </>
+        )}
+        {idea.kind !== "Имя" && (
+          <>
+            {input("text", "Описание", true)}
+            <details class="secret">
+              <summary>Для мастера</summary>
+              {input("secret", "Скрытая деталь", true)}
+            </details>
+          </>
+        )}
+      </article>
+      {error && <output role="alert">{error}</output>}
+      {saved ? (
+        <>
+          <b>
+            <Check /> Сохранено · {saved.name}
+          </b>
+          <button onClick={() => visit(saved.id)}>Открыть сохранённое</button>
+        </>
+      ) : (
+        <>
+          {card && scene && (
+            <label class="row">
+              <input
+                type="checkbox"
+                checked={link}
+                onChange={() => attach(!link)}
+              />
+              Связать со сценой «{scene.name}»
+            </label>
+          )}
+          {idea.kind === "Имя" && (
+            <small>
+              Выберите NPC, чтобы дополнить это имя характером и целью.
+            </small>
+          )}
+          <div class="wrap">
+            {destinations(idea.kind).map((as, i) => (
+              <button
+                class={i ? "" : "primary"}
+                disabled={!idea.name.trim() || (as === "Сцена" && !c.session)}
+                onClick={() => {
+                  try {
+                    const e = keepIdea(c, idea, as, link);
+                    update({ ...draft, saved: e.id });
+                    save();
+                  } catch (err) {
+                    fail((err as Error).message);
+                  }
+                }}
+              >
+                {actions[as]}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <small>
+        Последние варианты доступны до перезагрузки или смены кампании. В
+        кампании останутся только сохранённые записи.
+      </small>
+    </div>
+  );
+}

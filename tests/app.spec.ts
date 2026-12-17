@@ -1758,3 +1758,71 @@ test("decision reminder stays private, can be cancelled, restored and played onc
     p.locator("summary").filter({ hasText: "Последствия решений" }),
   ).toHaveCount(0);
 });
+
+test("improv: offline name, editable NPC, previous draft, save and return", async ({
+  page: p,
+}) => {
+  await p.context().setOffline(true);
+  await p.keyboard.press("Alt+i");
+  const d = p.getByRole("dialog"),
+    act = (name: string) =>
+      d.getByRole("button", { name, exact: true }).click();
+  await act("Имя");
+  await d.getByLabel("Имя персонажа").fill("Сун Вэй");
+  await act("NPC");
+  await expect(d.getByLabel("Имя персонажа")).toHaveValue("Сун Вэй");
+  await d.getByLabel("Цель").fill("Увести патруль от ворот");
+  await act("Ещё вариант");
+  await act("Предыдущий");
+  await expect(d.getByLabel("Цель")).toHaveValue("Увести патруль от ворот");
+  await act("Сохранить NPC");
+  await expect(d.getByText("Сохранено · Сун Вэй")).toBeVisible();
+  await expect(d.getByRole("button", { name: "Сохранить NPC" })).toHaveCount(0);
+  await act("Закрыть");
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await expect(p.locator("aside")).toContainText("Увести патруль от ворот");
+  await click(p, "Сун Вэй");
+  await click(p, "Отыгрыш");
+  await expect(p.locator(".sheet")).toContainText("Увести патруль от ворот");
+  await click(p, "Вернуться к сцене");
+  await expect(p.locator("h1")).toHaveText("У Нефритовых ворот");
+});
+test("improv: mobile drafts become a task, location and future scene without revealing secrets", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 375, height: 740 });
+  await p.reload();
+  await click(p, "Импровизация");
+  const d = p.getByRole("dialog"),
+    act = (name: string) =>
+      d.getByRole("button", { name, exact: true }).click();
+  await act("Лавка");
+  await d.getByRole("combobox", { name: "Обстановка" }).selectOption("Дорога");
+  await d.getByLabel("Название", { exact: true }).fill("Три свечи");
+  expect(
+    await d.evaluate((x) => x.scrollWidth - x.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await act("Сохранить локацию");
+  await act("Слух");
+  await d.getByLabel("Название", { exact: true }).fill("Звон на мосту");
+  await act("Создать задание");
+  await act("Встреча");
+  await d.getByLabel("Название", { exact: true }).fill("На мельнице");
+  await d.locator("summary").click();
+  await d.getByLabel("Скрытая деталь").fill("Лаз под полом");
+  await act("Добавить сцену");
+  await act("Закрыть");
+  await expect(p.locator("h1")).toHaveText("У Нефритовых ворот");
+  await expect(button(p, "Три свечи")).toBeVisible();
+  await expect(p.locator(".reminder")).toContainText("Звон на мосту");
+  await click(p, "Итоги");
+  await expect(d.getByLabel("Как прошла игра")).not.toHaveValue(
+    /Лаз под полом/,
+  );
+  await act("Закрыть");
+  await click(p, "Предыдущая сцена");
+  await expect(p.locator("h1")).toHaveText("На мельнице");
+  await expect(p.getByText("Лаз под полом")).toBeHidden();
+});
