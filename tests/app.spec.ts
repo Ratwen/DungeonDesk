@@ -1919,3 +1919,21 @@ test("world custom table offline to journal", async ({ page: p }) => {
   await click(p, "Открыть запись");
   await expect(p.getByRole("heading", { name: "Пропал гонец" })).toBeVisible();
 });
+
+test("world quest deadline opens the linked task when due", async ({
+  page: p,
+}) => {
+  const d = p.getByRole("dialog");
+  await click(p, "Задания");
+  await d.getByLabel("Название задания или линии").fill("Доставить печать");
+  await click(p, "Добавить");
+  await click(p, "Назначить срок");
+  await click(p, "Закрыть");
+  await click(p, "Календарь");
+  await click(p, "+1 день");
+  await expect(d.getByText(/Пора ·/).first()).toBeVisible();
+  await click(p, "Открыть задание");
+  await expect(
+    p.getByRole("heading", { name: "Доставить печать" }),
+  ).toBeVisible();
+});
