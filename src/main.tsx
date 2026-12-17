@@ -5,6 +5,7 @@ import {
   resumeScene,
   tracks,
 } from "./chronicle";
+import { Journal, TrackFields, pages as journalTabs } from "./Journal";
 import { liveQuery } from "dexie";
 import { stage, discard, type Staged } from "./db";
 import { forgetMarker, edited, Snapshots, startSnapshots } from "./snapshots";
@@ -434,8 +435,15 @@ function Editor({ e }: { e: Entry }) {
           (v) => (e.sceneRef = v || undefined),
         )}
       {inputs({ text: "Описание · Markdown" })}
-      {tracks(e) &&
-        field("Следующий шаг", e.nextStep ?? "", (v) => (e.nextStep = v))}
+      {tracks(e) && <TrackFields c={c} e={e} save={save} />}
+      {note &&
+        e.type === "Итоги сессии" &&
+        field(
+          "С чего начать следующую игру",
+          e.nextStep ?? "",
+          (v) => (e.nextStep = v),
+          true,
+        )}
       {card && ["Существо", "Персонаж", "NPC"].includes(e.type) && (
         <>
           <CreatureEditor entry={e} save={save} />
@@ -876,6 +884,15 @@ function Scenario() {
     </>
   );
 }
+function journalTools() {
+  return (
+    <div class="wrap journal-tools">
+      {journalTabs.map((tab) => (
+        <button onClick={() => openModal(tab)}>{tab}</button>
+      ))}
+    </div>
+  );
+}
 function Records() {
   const [recent, setRecent] = useState("");
   const card = page === 1,
@@ -906,6 +923,18 @@ function Records() {
         <Media k={e.image} />
         <Markdown text={e.text} />
         <Markdown text={e.fields} />
+        {!card && e.sceneRef && by(e.sceneRef) && (
+          <button onClick={() => visit(e.sceneRef!)}>
+            К сцене · {by(e.sceneRef)?.name}
+          </button>
+        )}
+        {tracks(e) && <TrackFields c={c} e={e} save={save} />}
+        {e.type === "Итоги сессии" && e.nextStep && (
+          <article>
+            <b>Следующая игра</b>
+            <Markdown text={e.nextStep} />
+          </article>
+        )}
         {attachments(e)}
         {card && ["NPC", "Существо", "Персонаж"].includes(e.type) && (
           <article>
@@ -988,7 +1017,9 @@ function Records() {
                         " · " +
                         (by(r.parent)?.name || "") +
                         "\n\n" +
-                        r.text,
+                        [r.text, r.phase, r.nextStep]
+                          .filter(Boolean)
+                          .join("\n\n"),
                     )
                     .join("\n\n"),
                 ]),
@@ -1000,6 +1031,7 @@ function Records() {
           </button>
         )}
       </div>
+      {!card && journalTools()}
       {card && (
         <div class="wrap">
           {[
@@ -1077,7 +1109,8 @@ function Records() {
             {r.image && <Illustration c={c} k={r.image} thumb />}
             <b>{r.name}</b>
             <small>
-              {r.type} {r.sheet?.profession}{" "}
+              {r.type} {tracks(r) ? (r.phase ?? "В работе") : ""}{" "}
+              {r.sheet?.profession}{" "}
               {r.sheet?.level ? "ур. " + r.sheet.level : ""}{" "}
               {r.sheet?.cr ? "CR " + r.sheet.cr : ""} ·{" "}
               {card ? r.tags : new Date(r.date).toLocaleString("ru")}
@@ -2482,7 +2515,7 @@ function Dialog() {
         aria-label={modal}
       >
         <div class="row">
-          <h2>{modal}</h2>
+          <h2>{journalTabs.includes(modal) ? "Дневник сессии" : modal}</h2>
           {modal === "Саундпад" &&
             btn(
               "Остановить все каналы",
@@ -2493,7 +2526,21 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {modal === "Атака по цели" && c.battle.actors.length >= 2 ? (
+        {journalTabs.includes(modal) ? (
+          <Journal
+            tab={modal}
+            c={c}
+            save={save}
+            visit={visit}
+            quick={quick}
+            exportText={(text) =>
+              saveFile(
+                new Blob([text], { type: "text/markdown;charset=utf-8" }),
+                "session.md",
+              )
+            }
+          />
+        ) : modal === "Атака по цели" && c.battle.actors.length >= 2 ? (
           <StrikePanel
             battle={c.battle}
             onApply={(target, damage, line) => {

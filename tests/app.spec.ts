@@ -1533,3 +1533,65 @@ test("manual attack can be cancelled and invalid formulas cannot change health",
   await p.setViewportSize({ width: 1280, height: 800 });
   await expect(p.locator(".actor").nth(1)).toContainText("17 / 24");
 });
+
+test("session journal: thread, quest progress, decisions and editable recap", async ({
+  page: p,
+}) => {
+  await click(p, "Журнал");
+  await click(p, "Задания");
+  const d = p.getByRole("dialog");
+  const press = (name: string) =>
+    d.getByRole("button", { name, exact: true }).click();
+  const name = d.getByLabel("Название задания или линии");
+  await d.getByLabel("Что создать").selectOption("Сюжетная линия");
+  await name.fill("Исчезновение");
+  await name.press("Enter");
+  await name.fill("Опросить купца");
+  await press("Добавить");
+  await expect(
+    d
+      .getByRole("combobox", { name: "Сюжетная линия", exact: true })
+      .locator("option:checked"),
+  ).toHaveText("Исчезновение");
+  await d.getByLabel("Следующий шаг").fill("Проверить лавку");
+  await d
+    .getByRole("combobox", { name: "Состояние задания" })
+    .selectOption("Выполнено");
+  await press("Хроника");
+  await expect(d).toContainText("Опросить купца · Выполнено");
+  await press("+ Решение");
+  await d
+    .getByPlaceholder("Запишите мысль…")
+    .fill("Группа решила перейти мост");
+  await press("Готово");
+  await click(p, "Хроника");
+  await d.getByLabel("Фильтр хроники").selectOption("Решение");
+  await expect(d.locator(".event")).toHaveCount(1);
+  await expect(d.locator(".event")).toContainText("У Нефритовых ворот");
+  await press("Итоги");
+  const recap = d.getByLabel("Как прошла игра");
+  await expect(recap).toHaveValue(/Группа решила перейти мост/);
+  await expect(recap).not.toHaveValue(/Проверить лавку/);
+  await press("Сохранить итоги");
+  await recap.fill("Прошли мост");
+  await d.getByLabel("С чего начать следующую игру").fill("Рассвет у стены");
+  await press("Закрыть");
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await click(p, "Журнал");
+  await click(p, "Итоги");
+  await expect(recap).toHaveValue("Прошли мост");
+  await expect(d.getByLabel("С чего начать следующую игру")).toHaveValue(
+    "Рассвет у стены",
+  );
+  const download = p.waitForEvent("download");
+  await press("Скачать Markdown");
+  expect(readFileSync((await (await download).path())!, "utf8")).toContain(
+    "Рассвет у стены",
+  );
+  await press("Закрыть");
+  await expect(p.locator(".record").filter({ hasText: "Итоги ·" })).toHaveCount(
+    1,
+  );
+});
