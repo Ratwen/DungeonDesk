@@ -20,7 +20,10 @@ const saved = (p: Page) =>
   expect(p.getByText("Сохранено локально")).toBeVisible();
 test.beforeEach(async ({ page: p }) => {
   await p.goto("/");
-  await saved(p);
+  // Each fresh browser context populates the entire offline cache once.
+  await expect(p.getByText("Сохранено локально")).toBeVisible({
+    timeout: 12000,
+  });
 });
 test("campaign, tree, editing and resume", async ({ page: p }) => {
   await click(p, "Кампании");

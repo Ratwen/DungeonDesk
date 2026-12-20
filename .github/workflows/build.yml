@@ -47,8 +47,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  debian:
+    uses: ./.github/workflows/debian.yml
+
   release:
-    needs: checks
+    needs: [checks, debian]
     if: >-
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
       (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
@@ -65,6 +68,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: desktop-web
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: debian-tablet
           path: packages
       - name: Check out the signed binary without CLI text conversion
         uses: actions/checkout@v6
@@ -98,5 +105,5 @@ jobs:
           unzip -q "$apk" 'assets/*' -d "$RUNNER_TEMP/android"
           echo "Checking embedded assets against the Windows build"
           diff -qr "$RUNNER_TEMP/web" "$RUNNER_TEMP/android/assets"
-          (cd packages && sha256sum *.zip *.apk > SHA256SUMS.txt)
+          (cd packages && sha256sum -c Debian-SHA256SUMS.txt && test -f "dungeondesk_${v}-1_all.deb" && sha256sum *.zip *.apk *.deb > SHA256SUMS.txt)
           gh release create "v$v" packages/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DungeonDesk $v" --generate-notes
