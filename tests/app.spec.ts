@@ -1997,3 +1997,17 @@ test("gender and custom generator fields persist and retain a chosen name", asyn
   await p.keyboard.press("Alt+i");
   await expect(d.getByLabel("Имя персонажа")).toHaveValue("Сана Мор");
 });
+
+test("new offline ship mix and horn play and stop", async ({ page: p }) => {
+  await observeAudio(p);
+  await p.context().setOffline(true);
+  await click(p, "Быстрый саундпад");
+  await click(p, "В открытом море");
+  await expect(p.locator(".layer")).toHaveCount(3);
+  await expect.poll(() => signal(p)).toBeGreaterThanOrEqual(2);
+  await click(p, "Эффекты");
+  await click(p, "Сигнальный рог");
+  await expect(p.locator(".cues button[aria-pressed=true]")).toHaveCount(1);
+  await p.locator("[role=dialog] .mute").click();
+  await expect.poll(() => signal(p)).toBe(0);
+});
