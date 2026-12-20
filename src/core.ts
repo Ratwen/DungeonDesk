@@ -314,6 +314,16 @@ export const tableSchema = z.object({
 export type RollTable = z.infer<typeof tableSchema>;
 export const schema = z.object({
   relations: z.array(relation).max(5000).optional(),
+  sources: z
+    .record(
+      z
+        .string()
+        .regex(
+          /^(NPC|Таверна|Лавка|Слух|Встреча)\.(name|role|voice|goal|text|secret)$/,
+        ),
+      key,
+    )
+    .optional(),
   tables: z.array(tableSchema).max(100).optional(),
   world: worldSchema.optional(),
   id: key,

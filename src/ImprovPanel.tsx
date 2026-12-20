@@ -3,7 +3,12 @@ import { useState } from "preact/hooks";
 import type { Campaign } from "./core";
 import { currentScene } from "./chronicle";
 import {
-  generate,
+  generateFor,
+  fields,
+  sourceKey,
+  genders,
+  type Gender,
+  type Field,
   settings,
   kinds,
   styles,
@@ -15,7 +20,7 @@ import {
 } from "./improv";
 import { Dices, ArrowLeft, Check } from "lucide-preact";
 
-type Draft = { idea: Idea; style: number; saved?: string };
+type Draft = { choice?: Gender; idea: Idea; style: number; saved?: string };
 // Scratch history is scoped to the current campaign and never written to backups.
 let owner: string | undefined;
 let recent: Draft[] = [];
@@ -35,7 +40,10 @@ export function ImprovPanel({
   const [draft, set] = useState<Draft>(
     () =>
       recent[0] ??
-      (recent[0] = { idea: generate("NPC", "Город", 0), style: 0 }),
+      (recent[0] = {
+        idea: generateFor(c, "NPC", "Город", 0, "Случайный"),
+        style: 0,
+      }),
   );
   const [link, attach] = useState(true),
     [error, fail] = useState("");
@@ -43,7 +51,29 @@ export function ImprovPanel({
   if (tables)
     return <Tables c={c} save={save} visit={visit} back={() => show(false)} />;
   const scene = currentScene(c);
-  const { idea, style } = draft;
+  const { idea, style, choice = "Случайный" } = draft;
+  const person = idea.kind === "Имя" || idea.kind === "NPC";
+  const slots = (Object.keys(fields) as Field[]).filter(
+    (f) =>
+      f === "name" ||
+      idea.kind === "NPC" ||
+      (idea.kind !== "Имя" && (f === "text" || f === "secret")),
+  );
+  function bind(field: Field, table: string) {
+    const key = sourceKey(idea.kind, field);
+    const sources = (c.sources ??= {});
+    if (table) sources[key] = table;
+    else delete sources[key];
+    const fresh = generateFor(
+      c,
+      idea.kind,
+      idea.place,
+      style,
+      idea.gender ?? choice,
+    );
+    update({ ...draft, idea: { ...idea, [field]: fresh[field] } });
+    save();
+  }
   const actions: Record<string, string> = {
     NPC: "Сохранить NPC",
     Локация: "Сохранить локацию",
@@ -63,26 +93,26 @@ export function ImprovPanel({
     kind: Kind = idea.kind,
     place: Place = idea.place,
     origin = style,
+    sex = choice,
   ) {
-    let next = generate(kind, place, origin);
-    for (let i = 0; i < 6 && next.name === idea.name; i++)
-      next = generate(kind, place, origin);
+    const carry =
+      kind === "NPC" && idea.kind === "Имя" && !saved && idea.name.trim();
+    const make = () =>
+      generateFor(c, kind, place, origin, carry ? (idea.gender ?? sex) : sex);
+    let next = make();
+    if (!carry && !c.sources?.[sourceKey(kind, "name")])
+      for (let i = 0; i < 6 && next.name === idea.name; i++) next = make();
     recent = [draft, ...recent.slice(1, 11)];
-    if (kind === "NPC" && idea.kind === "Имя" && !saved && idea.name.trim())
-      next.name = idea.name;
-    recent.unshift({ idea: next, style: origin });
+    if (carry) next.name = idea.name;
+    recent.unshift({ idea: next, style: origin, choice: sex });
     set(recent[0]);
     fail("");
   }
-  function input(
-    key: Exclude<keyof Idea, "place" | "kind">,
-    label: string,
-    long = false,
-  ) {
+  function input(key: Field, label: string, long = false) {
     const props = {
       value: idea[key],
       disabled: !!saved,
-      maxLength: key === "name" ? 120 : 4000,
+      maxLength: key === "name" ? 500 : 4000,
       onInput: (e: Event) =>
         update({
           ...draft,
@@ -117,7 +147,30 @@ export function ImprovPanel({
           </button>
         ))}
       </div>
-      <div class="row">
+      <div class="generator-options">
+        {person && (
+          <label>
+            Пол
+            <select
+              aria-label="Пол"
+              value={choice}
+              onChange={(e) =>
+                roll(
+                  idea.kind,
+                  idea.place,
+                  style,
+                  e.currentTarget.value as Gender,
+                )
+              }
+            >
+              {genders.map((g) => (
+                <option value={g}>
+                  {g === "Случайный" ? g + " · " + idea.gender : g}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {idea.kind !== "Имя" && (
           <label>
             Обстановка
@@ -147,6 +200,38 @@ export function ImprovPanel({
           </label>
         )}
       </div>
+      {!saved && !!c.tables?.length && (
+        <details class="secret">
+          <summary>
+            Таблицы генератора ·{" "}
+            {slots.filter((f) => c.sources?.[sourceKey(idea.kind, f)]).length}
+          </summary>
+          <small>
+            Выбор заменит только это поле. Своя таблица имеет приоритет над
+            полом и стилем. Для имени указывайте полное имя.
+          </small>
+          <div class="generator-options">
+            {slots.map((f) => {
+              const label = f === "name" && person ? "Имя" : fields[f];
+              return (
+                <label>
+                  {label}
+                  <select
+                    aria-label={"Таблица · " + label}
+                    value={c.sources?.[sourceKey(idea.kind, f)] ?? ""}
+                    onChange={(e) => bind(f, e.currentTarget.value)}
+                  >
+                    <option value="">Встроенная</option>
+                    {c.tables?.map((t) => (
+                      <option value={t.id}>{t.name}</option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        </details>
+      )}
       <div class="row">
         <button
           disabled={recent.length < 2}

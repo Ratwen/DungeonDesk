@@ -1,3 +1,4 @@
+import { drawRow } from "./tables";
 import { type Campaign, item } from "./core";
 import { currentScene, logNote } from "./chronicle";
 export const kinds = [
@@ -11,7 +12,10 @@ export const kinds = [
 export type Kind = (typeof kinds)[number];
 export const settings = ["Город", "Деревня", "Дорога"] as const;
 export type Place = (typeof settings)[number];
+export const genders = ["Случайный", "Мужской", "Женский"] as const;
+export type Gender = (typeof genders)[number];
 export type Idea = {
+  gender?: Exclude<Gender, "Случайный">;
   kind: Kind;
   place: Place;
   name: string;
@@ -105,6 +109,44 @@ const locations = {
       "фляга с меняющимся клеймом",
     ],
   },
+};
+const femaleRoles = {
+  Город: [
+    "Придворная переписчица",
+    "Оценщица редкостей",
+    "Староста доков",
+    "Сборщица податей",
+    "Картограф",
+    "Звонарка",
+  ],
+  Деревня: [
+    "Пасечница",
+    "Знахарка",
+    "Мастерица керамики",
+    "Рыбачка",
+    "Мельничиха",
+    "Пастушка",
+  ],
+  Дорога: [
+    "Проводница",
+    "Гонец",
+    "Охотница за реликвиями",
+    "Караванщица",
+    "Сборщица пошлины",
+    "Бродячая музыкантка",
+  ],
+};
+const givenNames = {
+  Мужской: [
+    ["Бо", "Шэнь", "Ян", "Мин", "Чэнь", "Лян", "Вэнь", "Хао"],
+    ["Ари", "Йорен", "Ивен", "Алден", "Лейф", "Стен", "Хальвар", "Торен"],
+    ["Рашид", "Фарис", "Амир", "Самир", "Рами", "Ильяс", "Карим", "Заид"],
+  ],
+  Женский: [
+    ["Мэй", "Лин", "Жу", "Сяо", "Цзин", "Юй", "Лань", "Сюэ"],
+    ["Руна", "Тора", "Эльма", "Мира", "Сив", "Нив", "Астрид", "Фрейя"],
+    ["Сайра", "Зара", "Лейла", "Нур", "Асма", "Ясмин", "Амира", "Сальма"],
+  ],
 };
 const names = [
   [
@@ -338,13 +380,26 @@ export function generate(
   place: Place,
   style: number,
   random = Math.random,
+  choice: Gender = "Случайный",
 ): Idea {
   const pick = <T>(a: T[]) => a[Math.floor(random() * a.length)];
   const local = locations[place],
     spot = pick(local.spots),
     person = pick(local.people);
-  const name = pick(names[style]) + " " + pick(families[style]);
+  const gender =
+    kind === "Имя" || kind === "NPC"
+      ? choice === "Случайный"
+        ? random() < 0.5
+          ? ("Мужской" as const)
+          : ("Женский" as const)
+        : choice
+      : undefined;
+  const name =
+    pick(gender ? givenNames[gender][style] : names[style]) +
+    " " +
+    pick(families[style]);
   const idea = {
+    gender,
     kind,
     place,
     name,
@@ -358,7 +413,7 @@ export function generate(
   if (kind === "NPC")
     return {
       ...idea,
-      role: pick(local.roles),
+      role: pick(gender === "Женский" ? femaleRoles[place] : local.roles),
       voice: pick(manner),
       goal: pick(intent),
       secret: pick(hidden),
@@ -451,8 +506,10 @@ export function keepIdea(c: Campaign, a: Idea, as: string, link: boolean) {
     e.text = a.text;
     e.tags = [a.kind, a.place].join(", ");
     if (as === "NPC") {
+      e.sheet = { gender: a.gender };
       if (a.kind === "NPC")
         e.sheet = {
+          gender: a.gender,
           role: a.role,
           goal: a.goal,
           voice: a.voice,
@@ -467,4 +524,34 @@ export function keepIdea(c: Campaign, a: Idea, as: string, link: boolean) {
   n.name = name;
   n.secret = a.secret;
   return n;
+}
+
+export const fields = {
+  name: "Название",
+  role: "Занятие",
+  voice: "Манера речи",
+  goal: "Цель",
+  text: "Описание",
+  secret: "Скрытая деталь",
+};
+export type Field = keyof typeof fields;
+export function sourceKey(kind: Kind, key: Field) {
+  return (kind === "Имя" ? "NPC" : kind) + "." + key;
+}
+export function generateFor(
+  c: Campaign,
+  kind: Kind,
+  place: Place,
+  style: number,
+  gender: Gender,
+  random = Math.random,
+) {
+  const a = generate(kind, place, style, random, gender);
+  for (const field of Object.keys(fields) as Field[]) {
+    if (!a[field]) continue;
+    const source = c.sources?.[sourceKey(kind, field)];
+    const table = source && c.tables?.find((t) => t.id === source);
+    if (table) a[field] = drawRow(table, random).text;
+  }
+  return a;
 }

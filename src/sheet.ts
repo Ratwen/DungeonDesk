@@ -52,6 +52,7 @@ export const sheetSchema = z
     cr: text,
     habitat: text,
     treasure: text,
+    gender: text,
     role: text,
     faction: text,
     attitude: text,

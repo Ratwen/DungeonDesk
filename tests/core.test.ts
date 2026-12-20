@@ -537,3 +537,35 @@ test("weighted tables cover each interval and round-trip", async () => {
   c.tables = [t];
   expect((await inspect(pack([c], [])))[0].c.tables).toEqual([t]);
 });
+
+import { generateFor } from "../src/improv";
+test("gender, weighted field sources and sheet data survive backup", async () => {
+  const c = demo();
+  c.tables = [
+    {
+      id: "job",
+      name: "Занятия",
+      rows: [
+        { text: "Проводник", weight: 3 },
+        { text: "Капитан", weight: 1 },
+      ],
+    },
+  ];
+  c.sources = { "NPC.role": "job" };
+  for (const i of styles.keys()) {
+    const m = generateFor(c, "Имя", "Город", i, "Мужской", () => 0);
+    const f = generateFor(c, "Имя", "Город", i, "Женский", () => 0);
+    expect(m.name).not.toBe(f.name);
+    expect(keepIdea(c, f, "NPC", false).sheet?.gender).toBe("Женский");
+  }
+  const a = generateFor(c, "NPC", "Город", 1, "Женский", () => 0.75);
+  expect(a.role).toBe("Капитан");
+  const e = keepIdea(c, a, "NPC", false);
+  const copy = (await inspect(pack([c], [])))[0].c;
+  expect(copy.sources).toEqual(c.sources);
+  expect(copy.entries.find((x) => x.id === e.id)?.sheet?.gender).toBe(
+    "Женский",
+  );
+  c.tables = [];
+  await expect(inspect(pack([c], []))).rejects.toThrow("таблицы генератора");
+});

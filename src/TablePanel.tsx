@@ -88,6 +88,9 @@ export function Tables({
               onClick={() => {
                 if (confirm("Удалить таблицу «" + editing.name + "»?")) {
                   c.tables = list.filter((t) => t !== editing);
+                  if (c.sources)
+                    for (const key of Object.keys(c.sources))
+                      if (c.sources[key] === editing.id) delete c.sources[key];
                   set(history.filter((r) => r.table.id !== editing.id));
                   edit(undefined);
                   save();

@@ -2497,6 +2497,10 @@ function Preferences() {
   return (
     <>
       <h2>Настройки</h2>
+      <small>
+        Шрифт Adys Regular и Bold © Кристина Костова · adysfont.com · CC BY-ND
+        4.0 · без изменений
+      </small>
       <article>
         <label>
           Размер текста · {c.font} px

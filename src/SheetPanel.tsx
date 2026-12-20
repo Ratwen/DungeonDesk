@@ -19,6 +19,7 @@ const labels: Record<TextKey, string> = {
   cr: "Опасность (CR)",
   habitat: "Среда обитания",
   treasure: "Сокровища",
+  gender: "Пол",
   role: "Роль",
   faction: "Фракция",
   attitude: "Отношение к группе",
@@ -789,7 +790,7 @@ export function SheetPanel({ entry, edit, save, onRoll, recent }: Props) {
       {tab === 6 && (
         <>
           <div class="sheet-grid">
-            {fields(["role", "faction", "attitude", "voice"])}
+            {fields(["gender", "role", "faction", "attitude", "voice"])}
           </div>
           {fields(
             ["appearance", "story", "goal", "ideals", "bonds", "flaws"],

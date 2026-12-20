@@ -220,6 +220,9 @@ export async function inspect(data: Blob) {
     ])
       if (new Set(rows.map((r) => r.id)).size !== rows.length)
         throw Error("Повтор идентификатора");
+    const tableIds = new Set(c.tables?.map((t) => t.id));
+    if (Object.values(c.sources ?? {}).some((k) => !tableIds.has(k)))
+      throw Error("Нет таблицы генератора");
     const cards = new Set(
       c.entries.filter((e) => e.kind === "card").map((e) => e.id),
     );

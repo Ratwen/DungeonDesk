@@ -1964,3 +1964,36 @@ test("Adys regular and bold load offline across the desk", async ({
     }),
   ).toBe(true);
 });
+
+test("gender and custom generator fields persist and retain a chosen name", async ({
+  page: p,
+}) => {
+  await p.keyboard.press("Alt+i");
+  const d = p.getByRole("dialog");
+  await click(p, "Мои таблицы");
+  await click(p, "Новая таблица");
+  await d.getByLabel("Название таблицы").fill("Жители");
+  await d.getByLabel("Варианты").fill("Сана Мор");
+  await click(p, "Сохранить таблицу");
+  await click(p, "К генераторам");
+  await click(p, "Имя");
+  await d
+    .getByRole("combobox", { name: "Пол", exact: true })
+    .selectOption("Женский");
+  await d.locator("summary").filter({ hasText: "Таблицы генератора" }).click();
+  await d
+    .getByRole("combobox", { name: "Таблица · Имя" })
+    .selectOption({ label: "Жители" });
+  await click(p, "NPC");
+  await expect(d.getByLabel("Имя персонажа")).toHaveValue("Сана Мор");
+  await expect(
+    d.getByRole("combobox", { name: "Пол", exact: true }),
+  ).toHaveValue("Женский");
+  await click(p, "Сохранить NPC");
+  await click(p, "Закрыть");
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await p.keyboard.press("Alt+i");
+  await expect(d.getByLabel("Имя персонажа")).toHaveValue("Сана Мор");
+});
