@@ -623,3 +623,45 @@ test("prep groups open work, preserves isolated tasks and previews without start
     (await inspect(pack([c], [])))[0].c.entries.find((e) => e.id === next.id),
   ).toEqual(next);
 });
+
+import { network, branches } from "../src/network";
+test("graph groups reciprocal links, includes the party and filters each direction", () => {
+  const c = demo();
+  const npc = c.entries.find((e) => e.type === "NPC")!;
+  const faction = item("card", "Стража");
+  faction.type = "Фракция";
+  c.entries.push(faction);
+  setRelation(c, {
+    from: npc.id,
+    to: faction.id,
+    attitude: "Членство",
+    note: "",
+  });
+  setRelation(c, {
+    from: faction.id,
+    to: npc.id,
+    attitude: "Недоверие",
+    note: "",
+  });
+  setRelation(c, { from: npc.id, attitude: "Доверие", note: "" });
+  const g = network(c);
+  expect(branches(g, npc.id, "").map((b) => b.edges.length)).toEqual([2, 1]);
+  expect(branches(g, npc.id, "Недоверие")[0].edges[0].from).toBe(faction.id);
+  expect(branches(g, "", "")[0].id).toBe(npc.id);
+  expect(branches(g, faction.id, "Союз")).toEqual([]);
+  c.entries = c.entries.filter((e) => e !== faction);
+  expect(branches(network(c), npc.id, "")).toHaveLength(1);
+});
+
+test("thread overview includes the latest change and completed count only for that thread", () => {
+  const c = demo();
+  const line = logNote(c, "Сюжетная линия", "Пропажа"),
+    task = logNote(c, "Задача", "Осмотр");
+  task.thread = line.id;
+  progress(c, task, "Выполнено");
+  logNote(c, "Событие", "Постороннее");
+  const [g] = openThreads(c).groups;
+  expect(g.tasks).toHaveLength(0);
+  expect(g.completed).toBe(1);
+  expect(g.recent?.text).toBe("Осмотр · Выполнено");
+});

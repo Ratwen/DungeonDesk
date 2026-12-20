@@ -11,7 +11,25 @@ export function openThreads(c: Campaign) {
   const loose: Entry[] = [];
   for (const e of open)
     if (e.type === "Задача") (children.get(e.thread ?? "") ?? loose).push(e);
-  const groups = lines.map((line) => ({ line, tasks: children.get(line.id)! }));
+  const recent = new Map<string, Entry>(),
+    closed = new Map<string, number>();
+  for (const e of c.entries) {
+    if (e.kind !== "note" || !e.thread || !children.has(e.thread)) continue;
+    if (e.type === "Задача") {
+      if (e.phase === "Выполнено")
+        closed.set(e.thread, (closed.get(e.thread) ?? 0) + 1);
+      continue;
+    }
+    if (e.type !== "Событие" && e.type !== "Решение") continue;
+    const last = recent.get(e.thread);
+    if (!last || last.date <= e.date) recent.set(e.thread, e);
+  }
+  const groups = lines.map((line) => ({
+    line,
+    tasks: children.get(line.id)!,
+    recent: recent.get(line.id),
+    completed: closed.get(line.id) ?? 0,
+  }));
   return { groups, loose, open };
 }
 export function previousRecap(c: Campaign, target: string) {

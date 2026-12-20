@@ -343,6 +343,7 @@ export function Prep({ c, save, visit, open }: Props) {
                   {r.title} · {dateLabel(c.world!, r.at)}
                 </p>
               ))}
+              <button onClick={() => open("Схема связей")}>Схема связей</button>
               {reminders.length > 0 && (
                 <button onClick={() => change("Напоминания")}>
                   Последствия решений · {reminders.length}
@@ -429,7 +430,9 @@ function Threads({
   const include = (e: Entry) =>
     paused ? e.phase === "Отложено" : e.phase !== "Отложено";
   const groups = data.groups.filter(
-    (g) => include(g.line) && (matches(g.line) || g.tasks.some(matches)),
+    (g) =>
+      (include(g.line) || g.tasks.some(include)) &&
+      (matches(g.line) || g.tasks.some(matches)),
   );
   const loose = data.loose.filter((e) => include(e) && matches(e));
   return (
@@ -459,15 +462,33 @@ function Threads({
       </div>
       <small>
         {canPin ? "Булавка добавляет запись в план выбранной игры. " : ""}
-        Задания показаны вместе со своей линией, включая отложенные.
+        Показаны линии, у которых нужный статус есть у самой линии или у её
+        задания.
       </small>
       <div class="prep-grid">
         <Paged
           rows={groups}
-          draw={({ line, tasks }) => (
+          draw={({ line, tasks, recent, completed }) => (
             <article key={line.id}>
-              <h3>Сюжетная линия</h3>
+              <h3>Сюжетная линия · {line.phase ?? "В работе"}</h3>
               {track(line)}
+              {line.text && (
+                <p>
+                  {line.text.slice(0, 240)}
+                  {line.text.length > 240 ? "…" : ""}
+                </p>
+              )}
+              {completed > 0 && <small>Выполнено заданий · {completed}</small>}
+              {recent && (
+                <p>
+                  <small>
+                    Последнее изменение
+                    {recent.worldDate ? " · " + recent.worldDate : ""}
+                  </small>
+                  <br />
+                  {(recent.text || recent.name).slice(0, 200)}
+                </p>
+              )}
               <label>
                 Следующий шаг
                 <input
@@ -479,7 +500,7 @@ function Threads({
                 />
               </label>
               {tasks.length > 0 && (
-                <details open={!!query}>
+                <details open={!!query || paused}>
                   <summary>Незавершённые задания · {tasks.length}</summary>
                   <Paged rows={tasks} draw={track} />
                 </details>

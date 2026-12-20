@@ -2049,3 +2049,42 @@ test("prepare a future session, pin a thread and launch explicitly", async ({
   await p.getByText("План на сегодня").click();
   await expect(p.locator("main")).toContainText("Найти лодку");
 });
+
+test("relationship diagram navigates both ways, filters and edits on a narrow screen", async ({
+  page: p,
+}) => {
+  await click(p, "Энциклопедия");
+  await click(p, "Отношения");
+  const d = p.getByRole("dialog");
+  await d
+    .getByRole("combobox", { name: "Отношение", exact: true })
+    .selectOption("Долг");
+  await d.getByLabel("Причина или обязательство").fill("Одна услуга");
+  await click(p, "Сохранить связь");
+  await d.getByRole("button", { name: "Схема связей", exact: true }).click();
+  await expect(d.locator(".web path[vector-effect]")).toHaveCount(1);
+  await d
+    .getByRole("button", { name: "В центр · Группа игроков" })
+    .press("Enter");
+  await expect(d.locator(".hub")).toContainText("Группа игроков");
+  await p.setViewportSize({ width: 360, height: 720 });
+  await expect
+    .poll(() => d.evaluate((e) => e.scrollWidth - e.clientWidth))
+    .toBe(0);
+  await d.getByRole("combobox", { name: "Тип связи" }).selectOption("Союз");
+  await expect(d.getByText(/Нет связей этого типа/)).toBeVisible();
+  await d.getByRole("combobox", { name: "Тип связи" }).selectOption("Долг");
+  await click(p, "В центр · Мэй Лин");
+  await d.locator(".edge-detail").click();
+  await expect(d.getByLabel("Причина или обязательство")).toHaveValue(
+    "Одна услуга",
+  );
+  await d
+    .getByRole("combobox", { name: "Отношение", exact: true })
+    .selectOption("Союз");
+  await click(p, "Обновить связь");
+  await d.getByRole("button", { name: "Схема связей", exact: true }).click();
+  await expect(d.locator(".branch")).toContainText("Союз");
+  await click(p, "Открыть карточку");
+  await expect(p.getByRole("heading", { name: "Мэй Лин" })).toBeVisible();
+});

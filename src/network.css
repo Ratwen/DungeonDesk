@@ -1,0 +1,159 @@
+.net {
+  overflow-wrap: anywhere;
+}
+.net .wrap,
+.net p,
+.net h3,
+.net .date-fields {
+  margin: 12px 0;
+}
+.net p {
+  color: #cbc5bb;
+  font-size: 14px;
+}
+.net button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.web {
+  background:
+    radial-gradient(ellipse at center, #35302966, transparent 70%),
+    radial-gradient(#393b42 1px, transparent 1px) 0 0/19px 19px,
+    #141519;
+  border-radius: 16px;
+  position: relative;
+  height: calc(var(--rows) * 146px);
+  margin: 14px 0;
+  border: 1px solid var(--line);
+}
+.web > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.web .hub,
+.web .branch {
+  position: absolute;
+  transform: translateY(-50%);
+  border: 1px solid #494950;
+  background: #26272d;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.28;
+  padding: 8px 4px;
+  box-shadow: 0 4px 10px #0005;
+  text-align: center;
+  border-radius: 12px;
+}
+.web .hub {
+  top: 50%;
+  left: 38%;
+  width: 24%;
+  background: #342e26;
+  border-color: var(--gold);
+  min-height: 84px;
+}
+.web .branch {
+  width: 26%;
+  min-height: 86px;
+}
+.web .west {
+  left: 1%;
+}
+.web .east {
+  right: 1%;
+}
+.web small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #c5bfb6;
+}
+.web small svg {
+  width: 16px;
+  height: 16px;
+}
+.web strong,
+.web small {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.web .branch:hover,
+.net .edge-detail:hover {
+  border-color: var(--gold);
+  background: #333338;
+}
+.web .branch span {
+  font-size: 14px;
+}
+.net .edge-detail {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.net .edge-detail small {
+  display: block;
+  color: #c5bfb6;
+}
+.net .edge-detail svg {
+  vertical-align: middle;
+}
+@media (max-width: 720px) {
+  .web {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 10px;
+  }
+  .web > svg {
+    display: none;
+  }
+  .web .hub,
+  .web .branch {
+    width: auto;
+    position: relative;
+    inset: auto;
+    top: auto !important;
+    transform: none;
+  }
+  .web .branch {
+    margin-left: 26px;
+  }
+  .web .branch::before {
+    content: "";
+    position: absolute;
+    left: -18px;
+    top: -14px;
+    height: calc(100% + 15px);
+    border-left: 2px solid #a7987f;
+  }
+  .web .branch:last-child::before {
+    height: calc(50% + 14px);
+  }
+  .web .branch::after {
+    content: "";
+    position: absolute;
+    left: -18px;
+    top: 50%;
+    border-top: 2px solid #a7987f;
+    width: 17px;
+  }
+  .web .branch span {
+    font-size: 0;
+  }
+  .web .branch span::after {
+    content: attr(data-mobile);
+    font-size: 14px;
+  }
+}

@@ -1012,6 +1012,9 @@ function Records() {
         {card && (
           <>
             <button onClick={() => openModal("Отношения")}>Отношения</button>
+            <button onClick={() => openModal("Схема связей")}>
+              Схема связей
+            </button>
             <Bonds c={c} actor={e.id} />
           </>
         )}
@@ -1098,6 +1101,11 @@ function Records() {
     <>
       <div class="wrap">
         <h2>{ru.nav[page]}</h2>
+        {card && (
+          <button onClick={() => openModal("Схема связей")}>
+            Схема связей
+          </button>
+        )}
         {card && (
           <button onClick={() => openModal("Отношения")}>Отношения</button>
         )}
@@ -2653,7 +2661,7 @@ function Dialog() {
         class={
           modal === "Саундпад"
             ? "pad-dialog"
-            : modal === "План сессии"
+            : ["План сессии", "Схема связей", "Отношения"].includes(modal)
               ? "prep-dialog"
               : modal === "Календарь"
                 ? "calendar-dialog"
@@ -2677,8 +2685,14 @@ function Dialog() {
         </div>
         {modal === "План сессии" ? (
           <Prep c={c} save={save} visit={visit} open={openModal} />
-        ) : modal === "Отношения" ? (
-          <Relations c={c} save={save} initial={selected} />
+        ) : modal === "Отношения" || modal === "Схема связей" ? (
+          <Relations
+            c={c}
+            save={save}
+            initial={selected}
+            visit={visit}
+            map={modal === "Схема связей"}
+          />
         ) : modal === "Календарь" ? (
           <Calendar c={c} save={save} visit={visit} />
         ) : modal === "Импровизация" ? (

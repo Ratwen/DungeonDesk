@@ -1,3 +1,4 @@
+import { Network } from "./WebPanel";
 import { useState } from "preact/hooks";
 import { attitudes, type Campaign, type Relation } from "./core";
 import { setRelation } from "./chronicle";
@@ -37,7 +38,11 @@ export function Relations({
   c,
   save,
   initial,
+  visit,
+  map,
 }: {
+  visit: (id: string) => void;
+  map: boolean;
   c: Campaign;
   save: () => void;
   initial: string;
@@ -47,6 +52,8 @@ export function Relations({
   const [from, source] = useState(focus ?? cards[0]?.id),
     [to, target] = useState(""),
     [only, filter] = useState(!!focus);
+  const [graph, display] = useState(map);
+  const [center, focusOn] = useState(initial);
   if (!cards.length) return <p>Добавьте NPC или фракцию в энциклопедию.</p>;
   const rows = c.relations ?? [],
     current = rows.find((r) => r.from === from && r.to === (to || undefined));
@@ -54,8 +61,29 @@ export function Relations({
     source(a);
     target(b);
   }
+  if (graph)
+    return (
+      <Network
+        c={c}
+        initial={center}
+        visit={visit}
+        edit={(a, b) => {
+          choose(a, b);
+          filter(true);
+          display(false);
+        }}
+      />
+    );
   return (
     <div class="world">
+      <button
+        onClick={() => {
+          focusOn(from);
+          display(true);
+        }}
+      >
+        Схема связей
+      </button>
       <div class="date-fields">
         <label>
           Кто
