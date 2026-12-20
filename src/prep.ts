@@ -88,3 +88,16 @@ export function createPlan(c: Campaign, chapter: string, title: string) {
   c.entries.push(session);
   return session;
 }
+
+export function participants(scenes: Entry[], index: Map<string, Entry>) {
+  const cast = new Map<Entry, Entry[]>();
+  for (const scene of scenes)
+    for (const id of new Set(scene.links)) {
+      const card = index.get(id);
+      if (card?.kind !== "card") continue;
+      const appearances = cast.get(card);
+      if (appearances) appearances.push(scene);
+      else cast.set(card, [scene]);
+    }
+  return Array.from(cast, ([card, appearances]) => ({ card, appearances }));
+}

@@ -665,3 +665,29 @@ test("thread overview includes the latest change and completed count only for th
   expect(g.completed).toBe(1);
   expect(g.recent?.text).toBe("Осмотр · Выполнено");
 });
+
+import { participants } from "../src/prep";
+test("scene cast is unique and brings in pending consequences only for planned appearances", () => {
+  const c = demo();
+  const npc = c.entries.find((e) => e.type === "NPC")!;
+  const next = createPlan(
+    c,
+    c.entries.find((e) => e.id === c.session)!.parent,
+    "Новая",
+  )!;
+  const a = item("scene", "Берег", next.id),
+    b = item("scene", "Мост", next.id);
+  c.entries.push(a, b);
+  const o = addOutcome(logNote(c, "Решение", "Нашли письмо"));
+  o.target = npc.id;
+  o.text = "Спросить о письме";
+  expect(prepReminders(c, next.id)).toHaveLength(0);
+  a.links = [npc.id, npc.id, "missing"];
+  b.links = [npc.id];
+  expect(
+    participants([a, b], new Map(c.entries.map((e) => [e.id, e]))),
+  ).toEqual([{ card: npc, appearances: [a, b] }]);
+  expect(prepReminders(c, next.id)).toHaveLength(1);
+  o.state = "cancelled";
+  expect(prepReminders(c, next.id)).toHaveLength(0);
+});

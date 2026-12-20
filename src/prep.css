@@ -91,3 +91,29 @@ section.prep-dialog {
 .prep .wrap label.grow {
   flex: 1 1 220px;
 }
+
+.prep-cast {
+  grid-column: 1/-1;
+}
+.pick-cast {
+  padding: 10px;
+  background: var(--panel);
+}
+.cast-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+}
+.cast-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.cast-list strong {
+  color: var(--gold);
+}
+.cast-list small {
+  display: block;
+}

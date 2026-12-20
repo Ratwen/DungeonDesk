@@ -1,6 +1,8 @@
-import { useState } from "preact/hooks";
+import { Relations } from "./Relations";
+import { useRef, useState } from "preact/hooks";
 import { item, type Campaign, type Entry } from "./core";
 import {
+  participants,
   createPlan,
   nextSession,
   openThreads,
@@ -73,6 +75,14 @@ export function Prep({ c, save, visit, open }: Props) {
   const pins = new Set(session?.links);
   const pinned = threads.open.filter((e) => pins.has(e.id));
   const index = new Map(c.entries.map((e) => [e.id, e]));
+  const [actor, focus] = useState<string>();
+  const back = useRef<HTMLButtonElement>(null);
+  const before = useRef<HTMLElement | null>(null);
+  function inspect(id: string) {
+    before.current = document.activeElement as HTMLElement;
+    focus(id);
+    requestAnimationFrame(() => back.current?.focus());
+  }
   function start(e: Entry, live: boolean) {
     c.live = live;
     visit(e.id);
@@ -116,298 +126,331 @@ export function Prep({ c, save, visit, open }: Props) {
     );
   }
   return (
-    <div class="prep">
-      <div class="wrap">
-        <label class="grow">
-          Планируемая сессия
-          <select
-            value={target}
-            onChange={(e) => select(e.currentTarget.value)}
-          >
-            <option value="">Новая сессия</option>
-            {sessions.map((s, i) => (
-              <option value={s.id}>
-                {i + 1} · {s.name}
-                {s.id === c.session ? " (текущая)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        {session && (
-          <button onClick={() => select("")}>
-            <Plus />
-            Новая сессия
-          </button>
-        )}
-      </div>
-      {!session && (
-        <article>
-          {!chapters.length ? (
-            <button onClick={() => open("Структура сценария")}>
-              Создать арку и главу
-            </button>
-          ) : (
-            <>
-              <label>
-                Глава
-                <select
-                  value={chapter}
-                  onChange={(e) => parent(e.currentTarget.value)}
-                >
-                  {chapters.map((h) => (
-                    <option value={h.id}>
-                      {index.get(h.parent)?.name} / {h.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <AddLine
-                label="Название сессии"
-                add={(v) => {
-                  const s = createPlan(c, chapter, v);
-                  if (!s) return alert("Проверьте главу и лимит записей");
-                  select(s.id);
-                  save();
-                }}
-              />
-            </>
-          )}
-        </article>
-      )}
-      <div class="wrap prep-tabs">
-        {["План", "Сюжетные линии", "Напоминания"].map((t, i) => (
+    <>
+      {actor !== undefined && (
+        <div>
           <button
-            aria-pressed={t === tab}
-            class={tab === t ? "chosen" : ""}
-            onClick={() => change(t)}
+            ref={back}
+            onClick={() => {
+              focus(undefined);
+              requestAnimationFrame(() => before.current?.focus());
+            }}
           >
-            {t}
-            {i === 1
-              ? " · " + threads.groups.length
-              : i === 2
-                ? " · " + (dates.length + reminders.length)
-                : ""}
+            К плану сессии
           </button>
-        ))}
-      </div>
-      {tab === "План" ? (
-        <div class="prep-grid" key={target}>
-          <div>
-            <article>
-              <h3>
-                <ScrollText />
-                Где остановились
-              </h3>
-              {recap ? (
-                <>
-                  <small>{index.get(recap.parent)?.name}</small>
-                  {recap.nextStep && (
-                    <>
-                      <Markdown text={recap.nextStep} />
-                      {session && !session.nextStep && (
-                        <button
-                          onClick={() => {
-                            session.nextStep = recap.nextStep;
-                            save();
-                          }}
-                        >
-                          Взять за начало
-                        </button>
-                      )}
-                    </>
-                  )}
-                  <details>
-                    <summary>Предыдущие итоги</summary>
-                    <Markdown text={recap.text} />
-                  </details>
-                </>
-              ) : (
-                <p>
-                  Здесь появятся итоги предыдущей игры и зацепка на следующую
-                  встречу.
-                </p>
-              )}
-            </article>
-            {session && (
+          <Relations c={c} save={save} initial={actor} map visit={visit} />
+        </div>
+      )}
+      <div class="prep" hidden={actor !== undefined}>
+        <div class="wrap">
+          <label class="grow">
+            Планируемая сессия
+            <select
+              value={target}
+              onChange={(e) => select(e.currentTarget.value)}
+            >
+              <option value="">Новая сессия</option>
+              {sessions.map((s, i) => (
+                <option value={s.id}>
+                  {i + 1} · {s.name}
+                  {s.id === c.session ? " (текущая)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          {session && (
+            <button onClick={() => select("")}>
+              <Plus />
+              Новая сессия
+            </button>
+          )}
+        </div>
+        {!session && (
+          <article>
+            {!chapters.length ? (
+              <button onClick={() => open("Структура сценария")}>
+                Создать арку и главу
+              </button>
+            ) : (
+              <>
+                <label>
+                  Глава
+                  <select
+                    value={chapter}
+                    onChange={(e) => parent(e.currentTarget.value)}
+                  >
+                    {chapters.map((h) => (
+                      <option value={h.id}>
+                        {index.get(h.parent)?.name} / {h.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <AddLine
+                  label="Название сессии"
+                  add={(v) => {
+                    const s = createPlan(c, chapter, v);
+                    if (!s) return alert("Проверьте главу и лимит записей");
+                    select(s.id);
+                    save();
+                  }}
+                />
+              </>
+            )}
+          </article>
+        )}
+        <div class="wrap prep-tabs">
+          {["План", "Сюжетные линии", "Напоминания"].map((t, i) => (
+            <button
+              aria-pressed={t === tab}
+              class={tab === t ? "chosen" : ""}
+              onClick={() => change(t)}
+            >
+              {t}
+              {i === 1
+                ? " · " + threads.groups.length
+                : i === 2
+                  ? " · " + (dates.length + reminders.length)
+                  : ""}
+            </button>
+          ))}
+        </div>
+        {tab === "План" ? (
+          <div class="prep-grid" key={target}>
+            <div>
               <article>
                 <h3>
-                  <ClipboardList />
-                  Заметки мастера
+                  <ScrollText />
+                  Где остановились
                 </h3>
-                <label>
-                  С чего начать игру
-                  <textarea
-                    rows={3}
-                    value={session.nextStep ?? ""}
-                    onInput={(e) => {
-                      session.nextStep = e.currentTarget.value;
+                {recap ? (
+                  <>
+                    <small>{index.get(recap.parent)?.name}</small>
+                    {recap.nextStep && (
+                      <>
+                        <Markdown text={recap.nextStep} />
+                        {session && !session.nextStep && (
+                          <button
+                            onClick={() => {
+                              session.nextStep = recap.nextStep;
+                              save();
+                            }}
+                          >
+                            Взять за начало
+                          </button>
+                        )}
+                      </>
+                    )}
+                    <details>
+                      <summary>Предыдущие итоги</summary>
+                      <Markdown text={recap.text} />
+                    </details>
+                  </>
+                ) : (
+                  <p>
+                    Здесь появятся итоги предыдущей игры и зацепка на следующую
+                    встречу.
+                  </p>
+                )}
+              </article>
+              {session && (
+                <article>
+                  <h3>
+                    <ClipboardList />
+                    Заметки мастера
+                  </h3>
+                  <label>
+                    С чего начать игру
+                    <textarea
+                      rows={3}
+                      value={session.nextStep ?? ""}
+                      onInput={(e) => {
+                        session.nextStep = e.currentTarget.value;
+                        save();
+                      }}
+                    />
+                  </label>
+                  <h4>
+                    Подготовить · {session.tasks.filter((t) => t.done).length} /{" "}
+                    {session.tasks.length}
+                  </h4>
+                  {session.tasks.map((t, i) => (
+                    <div class="row">
+                      <label class="row grow">
+                        <input
+                          type="checkbox"
+                          checked={t.done}
+                          onChange={() => {
+                            t.done = !t.done;
+                            save();
+                          }}
+                        />
+                        {t.text}
+                      </label>
+                      <button
+                        aria-label={"Убрать пункт · " + t.text}
+                        onClick={() => {
+                          session.tasks.splice(i, 1);
+                          save();
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  <AddLine
+                    label="Пункт подготовки"
+                    add={(text) => {
+                      session.tasks.push({ text, done: false });
                       save();
                     }}
                   />
-                </label>
-                <h4>
-                  Подготовить · {session.tasks.filter((t) => t.done).length} /{" "}
-                  {session.tasks.length}
-                </h4>
-                {session.tasks.map((t, i) => (
-                  <div class="row">
-                    <label class="row grow">
-                      <input
-                        type="checkbox"
-                        checked={t.done}
-                        onChange={() => {
-                          t.done = !t.done;
-                          save();
-                        }}
-                      />
-                      {t.text}
-                    </label>
+                </article>
+              )}
+            </div>
+            <div>
+              {session && (
+                <article>
+                  <h3>Сцены · {scenes.length}</h3>
+                  <Paged
+                    rows={scenes}
+                    draw={(s) => (
+                      <button
+                        class="scene-edit"
+                        onClick={() => start(s, false)}
+                      >
+                        {s.doneAt ? "✓ " : ""}
+                        {s.name}
+                      </button>
+                    )}
+                  />
+                  <AddLine
+                    label="Название сцены"
+                    add={(v) => {
+                      if (c.entries.length >= 20000)
+                        return alert("Достигнут лимит записей");
+                      c.entries.push(item("scene", v, session.id));
+                      save();
+                    }}
+                  />
+                  {scenes.length > 0 && (
                     <button
-                      aria-label={"Убрать пункт · " + t.text}
-                      onClick={() => {
-                        session.tasks.splice(i, 1);
-                        save();
-                      }}
+                      class="primary"
+                      onClick={() => start(session, true)}
                     >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                <AddLine
-                  label="Пункт подготовки"
-                  add={(text) => {
-                    session.tasks.push({ text, done: false });
-                    save();
-                  }}
-                />
-              </article>
-            )}
-          </div>
-          <div>
-            {session && (
-              <article>
-                <h3>Сцены · {scenes.length}</h3>
-                <Paged
-                  rows={scenes}
-                  draw={(s) => (
-                    <button class="scene-edit" onClick={() => start(s, false)}>
-                      {s.doneAt ? "✓ " : ""}
-                      {s.name}
+                      <Play />
+                      Перейти к проведению
                     </button>
                   )}
-                />
-                <AddLine
-                  label="Название сцены"
-                  add={(v) => {
-                    if (c.entries.length >= 20000)
-                      return alert("Достигнут лимит записей");
-                    c.entries.push(item("scene", v, session.id));
-                    save();
-                  }}
-                />
-                {scenes.length > 0 && (
-                  <button class="primary" onClick={() => start(session, true)}>
-                    <Play />
-                    Перейти к проведению
+                </article>
+              )}
+              <article>
+                <h3>
+                  <Pin />В фокусе · {pinned.length}
+                </h3>
+                {pinned.length ? (
+                  <Paged rows={pinned} draw={track} />
+                ) : (
+                  <p>
+                    {session
+                      ? "Закрепите линии и задания, которые хотите затронуть в этой игре."
+                      : "Выберите или создайте сессию, чтобы закрепить задания."}
+                  </p>
+                )}
+                <button onClick={() => change("Сюжетные линии")}>
+                  Выбрать из сводки
+                </button>
+              </article>
+              <article>
+                <h3>
+                  <CalendarDays />
+                  Ближайшие события
+                </h3>
+                {!dates.length && !reminders.length && (
+                  <p>Пока нет сроков или ожидаемых последствий.</p>
+                )}
+                {dates.slice(0, 3).map((r) => (
+                  <p>
+                    {r.title} · {dateLabel(c.world!, r.at)}
+                  </p>
+                ))}
+
+                {reminders.length > 0 && (
+                  <button onClick={() => change("Напоминания")}>
+                    Последствия решений · {reminders.length}
                   </button>
                 )}
               </article>
-            )}
+            </div>
+            <Cast
+              key={target}
+              scenes={scenes}
+              index={index}
+              inspect={inspect}
+              save={save}
+            />
+          </div>
+        ) : tab === "Сюжетные линии" ? (
+          <Threads
+            key={target}
+            data={threads}
+            track={track}
+            save={save}
+            canPin={!!session}
+          />
+        ) : (
+          <div class="prep-grid">
             <article>
-              <h3>
-                <Pin />В фокусе · {pinned.length}
-              </h3>
-              {pinned.length ? (
-                <Paged rows={pinned} draw={track} />
-              ) : (
-                <p>
-                  {session
-                    ? "Закрепите линии и задания, которые хотите затронуть в этой игре."
-                    : "Выберите или создайте сессию, чтобы закрепить задания."}
-                </p>
-              )}
-              <button onClick={() => change("Сюжетные линии")}>
-                Выбрать из сводки
+              <h3>События и сроки · {dates.length}</h3>
+              <button onClick={() => open("Календарь")}>
+                Открыть календарь
               </button>
+              <Paged
+                rows={dates}
+                draw={(r) => (
+                  <div class="prep-track">
+                    <small class={r.at <= c.world!.now ? "due-now" : ""}>
+                      {r.at <= c.world!.now ? "Пора · " : ""}
+                      {dateLabel(c.world!, r.at)}
+                    </small>
+                    {r.task ? (
+                      <button onClick={() => visit(r.task.id)}>
+                        {r.title}
+                      </button>
+                    ) : (
+                      <p>{r.title}</p>
+                    )}
+                  </div>
+                )}
+              />
             </article>
             <article>
-              <h3>
-                <CalendarDays />
-                Ближайшие события
-              </h3>
-              {!dates.length && !reminders.length && (
-                <p>Пока нет сроков или ожидаемых последствий.</p>
-              )}
-              {dates.slice(0, 3).map((r) => (
+              <h3>Последствия решений · {reminders.length}</h3>
+              {!reminders.length && (
                 <p>
-                  {r.title} · {dateLabel(c.world!, r.at)}
+                  Здесь появятся последствия, связанные с этой сессией, её
+                  сценами и участниками.
                 </p>
-              ))}
-              <button onClick={() => open("Схема связей")}>Схема связей</button>
-              {reminders.length > 0 && (
-                <button onClick={() => change("Напоминания")}>
-                  Последствия решений · {reminders.length}
-                </button>
               )}
+              <Paged
+                rows={reminders}
+                draw={({ note, o }) => (
+                  <div class="prep-track">
+                    <small>
+                      {o.target
+                        ? index.get(o.target)?.name
+                        : "После игры · " + index.get(o.afterSession!)?.name}
+                    </small>
+                    <p>{o.text}</p>
+                    <button onClick={() => visit(note.id)}>{note.name}</button>
+                  </div>
+                )}
+              />
             </article>
           </div>
-        </div>
-      ) : tab === "Сюжетные линии" ? (
-        <Threads
-          key={target}
-          data={threads}
-          track={track}
-          save={save}
-          canPin={!!session}
-        />
-      ) : (
-        <div class="prep-grid">
-          <article>
-            <h3>События и сроки · {dates.length}</h3>
-            <button onClick={() => open("Календарь")}>Открыть календарь</button>
-            <Paged
-              rows={dates}
-              draw={(r) => (
-                <div class="prep-track">
-                  <small class={r.at <= c.world!.now ? "due-now" : ""}>
-                    {r.at <= c.world!.now ? "Пора · " : ""}
-                    {dateLabel(c.world!, r.at)}
-                  </small>
-                  {r.task ? (
-                    <button onClick={() => visit(r.task.id)}>{r.title}</button>
-                  ) : (
-                    <p>{r.title}</p>
-                  )}
-                </div>
-              )}
-            />
-          </article>
-          <article>
-            <h3>Последствия решений · {reminders.length}</h3>
-            {!reminders.length && (
-              <p>
-                Здесь появятся последствия, связанные с этой сессией, её сценами
-                и участниками.
-              </p>
-            )}
-            <Paged
-              rows={reminders}
-              draw={({ note, o }) => (
-                <div class="prep-track">
-                  <small>
-                    {o.target
-                      ? index.get(o.target)?.name
-                      : "После игры · " + index.get(o.afterSession!)?.name}
-                  </small>
-                  <p>{o.text}</p>
-                  <button onClick={() => visit(note.id)}>{note.name}</button>
-                </div>
-              )}
-            />
-          </article>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
 function Threads({
@@ -544,5 +587,107 @@ export function LivePlan({ c, visit }: Pick<Props, "c" | "visit">) {
         )}
       />
     </details>
+  );
+}
+
+function Cast({
+  scenes,
+  index,
+  inspect,
+  save,
+}: {
+  scenes: Entry[];
+  index: Map<string, Entry>;
+  inspect: (id: string) => void;
+  save: () => void;
+}) {
+  const rows = participants(scenes, index);
+  const [term, search] = useState(""),
+    [which, pick] = useState(""),
+    [adding, toggle] = useState(false);
+  const scene = scenes.find((s) => s.id === which) ?? scenes[0];
+  const matches = adding
+    ? Array.from(index.values()).filter(
+        (e) =>
+          e.kind === "card" &&
+          !scene?.links.includes(e.id) &&
+          (e.name + " " + e.type)
+            .toLowerCase()
+            .includes(term.trim().toLowerCase()),
+      )
+    : [];
+  return (
+    <article class="prep-cast">
+      <div class="wrap">
+        <h3>Участники и места · {rows.length}</h3>
+        <span class="space" />
+        <button onClick={() => inspect("")}>Схема связей</button>
+        {scene && (
+          <button aria-expanded={adding} onClick={() => toggle(!adding)}>
+            {adding ? "Скрыть выбор" : "Связать со сценой"}
+          </button>
+        )}
+      </div>
+      {adding && scene && (
+        <div class="pick-cast">
+          <label>
+            Сцена для привязки
+            <select
+              value={scene.id}
+              onChange={(e) => pick(e.currentTarget.value)}
+            >
+              {scenes.map((s) => (
+                <option value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </label>
+          <input
+            aria-label="Поиск по карточкам"
+            placeholder="Имя, место или фракция"
+            value={term}
+            onInput={(e) => search(e.currentTarget.value)}
+          />
+          <div class="wrap">
+            {matches.slice(0, 12).map((card) => (
+              <button
+                onClick={() => {
+                  if (!scene.links.includes(card.id)) scene.links.push(card.id);
+                  save();
+                }}
+              >
+                <Plus />
+                {card.name} · {card.type}
+              </button>
+            ))}
+          </div>
+          {matches.length > 12 && (
+            <small>Показаны первые 12 карточек. Уточните поиск.</small>
+          )}
+          {matches.length === 0 && (
+            <small>Других подходящих карточек нет.</small>
+          )}
+        </div>
+      )}
+      {!rows.length && (
+        <p>Здесь соберутся карточки из всех сцен выбранной сессии.</p>
+      )}
+      <div class="cast-list">
+        <Paged
+          rows={rows}
+          draw={({ card, appearances }) => (
+            <button
+              aria-label={"Связи · " + card.name}
+              onClick={() => inspect(card.id)}
+            >
+              <strong>
+                {card.name} · {card.type}
+              </strong>
+              <small>{appearances.map((s) => s.name).join(" · ")}</small>
+              {card.sheet?.goal && <span>Цель · {card.sheet.goal}</span>}
+            </button>
+          )}
+        />
+      </div>
+    </article>
   );
 }

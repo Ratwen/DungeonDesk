@@ -2088,3 +2088,47 @@ test("relationship diagram navigates both ways, filters and edits on a narrow sc
   await click(p, "Открыть карточку");
   await expect(p.getByRole("heading", { name: "Мэй Лин" })).toBeVisible();
 });
+
+test("offline touch plan links a participant and returns from the diagram to the same draft", async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 360, height: 740 },
+  });
+  try {
+    const p = await ctx.newPage();
+    await p.goto("http://127.0.0.1:4217/");
+    const tap = (name: string) => button(p, name).tap();
+    await tap("Навигация");
+    await saved(p);
+    await tap("Навигация");
+    await ctx.setOffline(true);
+    await tap("План сессии");
+    const d = p.getByRole("dialog");
+    await d.getByLabel("Название сессии", { exact: true }).fill("Тайный ход");
+    await tap("Добавить · Название сессии");
+    await d.getByLabel("Название сцены", { exact: true }).fill("Озеро");
+    await tap("Добавить · Название сцены");
+    await tap("Связать со сценой");
+    await tap("Мэй Лин · NPC");
+    await expect(d.locator(".cast-list")).toContainText("Озеро");
+    await expect(d.locator(".cast-list")).not.toContainText("печать на свитке");
+    const pending = d.getByLabel("Пункт подготовки", { exact: true });
+    await pending.fill("Проверить улику");
+    await tap("Связи · Мэй Лин");
+    await expect(
+      d
+        .getByRole("combobox", { name: "В центре схемы" })
+        .locator("option:checked"),
+    ).toContainText("Мэй Лин");
+    await tap("К плану сессии");
+    await expect(pending).toHaveValue("Проверить улику");
+    await expect(d.locator(".cast-list")).toContainText("Озеро");
+    expect(
+      await d.evaluate((x) => x.scrollWidth - x.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  } finally {
+    await ctx.close();
+  }
+});
