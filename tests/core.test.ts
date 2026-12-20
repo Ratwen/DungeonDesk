@@ -113,6 +113,12 @@ test("all built-in pads generate finite non-silent PCM without clipping", () => 
       sum += x * x;
     }
     expect(peak).toBeLessThan(0.86);
+    if (t in beds)
+      expect(
+        Math.abs(samples[0] - samples[samples.length - 1]),
+        t,
+      ).toBeLessThan(0.045);
+    else expect(Math.abs(samples[samples.length - 1])).toBe(0);
     expect(Math.sqrt(sum / samples.length)).toBeGreaterThan(0.005);
     if (t in beds) {
       expect(samples.length).toBe(rate * 16);
@@ -568,4 +574,13 @@ test("gender, weighted field sources and sheet data survive backup", async () =>
   );
   c.tables = [];
   await expect(inspect(pack([c], []))).rejects.toThrow("таблицы генератора");
+});
+
+test("soundscape presets use available layers and unique ids", () => {
+  expect(new Set(factory.map((x) => x.id)).size).toBe(factory.length);
+  for (const preset of factory) {
+    expect(preset.layers.length).toBeLessThanOrEqual(4);
+    for (const layer of preset.layers)
+      expect(Object.hasOwnProperty.call(beds, layer.key.slice(1))).toBe(true);
+  }
 });

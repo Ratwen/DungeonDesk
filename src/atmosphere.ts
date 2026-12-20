@@ -71,6 +71,40 @@ export const factory: Atmosphere[] = [
       { key: "@forest", level: 0.43 },
     ],
   },
+  {
+    id: "workshop",
+    name: "Кузнечный двор",
+    layers: [
+      { key: "@forge", level: 0.7 },
+      { key: "@fire", level: 0.59 },
+    ],
+  },
+  {
+    id: "voyage",
+    name: "В открытом море",
+    layers: [
+      { key: "@ship", level: 0.8 },
+      { key: "@surf", level: 0.54 },
+      { key: "@wind", level: 0.3 },
+    ],
+  },
+  {
+    id: "shelter",
+    name: "У камина",
+    layers: [
+      { key: "@roof", level: 0.66 },
+      { key: "@fire", level: 0.65 },
+      { key: "@clock", level: 0.25 },
+    ],
+  },
+  {
+    id: "frost",
+    name: "Забытая крепость",
+    layers: [
+      { key: "@ruins", level: 0.7 },
+      { key: "@blizzard", level: 0.45 },
+    ],
+  },
   { id: "quiet", name: "Без фона", layers: [] },
 ];
 export function available(c: Campaign) {

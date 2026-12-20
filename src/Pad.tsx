@@ -1,6 +1,19 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import {
+  Hammer,
+  Ship,
+  Snowflake,
+  Clock,
+  House,
+  Castle,
+  Megaphone,
+  MoveUpRight,
+  Sword,
+  Scroll,
+  Key,
+  Heart,
+  Orbit,
   Anchor,
   Snail,
   Landmark,
@@ -46,6 +59,22 @@ import { Paged } from "./Paged";
 import "./pad.css";
 
 const icons = {
+  forge: Hammer,
+  ship: Ship,
+  blizzard: Snowflake,
+  clock: Clock,
+  roof: House,
+  ruins: Castle,
+  horn: Megaphone,
+  arrow: MoveUpRight,
+  blade: Sword,
+  anvil: Hammer,
+  scroll: Scroll,
+  rocks: Mountain,
+  lockpick: Key,
+  heartbeat: Heart,
+  portal: Orbit,
+  raven: Bird,
   forest: Trees,
   night: Moon,
   fire: Flame,
