@@ -691,3 +691,81 @@ test("scene cast is unique and brings in pending consequences only for planned a
   o.state = "cancelled";
   expect(prepReminders(c, next.id)).toHaveLength(0);
 });
+
+import {
+  publish,
+  readDisk,
+  mediaFile,
+  stamp,
+  type Folder,
+} from "../src/portable";
+function usbMock() {
+  const files = new Map<string, Blob>();
+  const dir = {
+    async getFileHandle(name: string, options?: { create: boolean }) {
+      if (!files.has(name) && !options?.create)
+        throw new DOMException("missing", "NotFoundError");
+      return {
+        getFile: async () => files.get(name),
+        createWritable: async () => ({
+          write: async (b: Blob) => files.set(name, b),
+          close: async () => {},
+        }),
+      };
+    },
+  } as unknown as Folder;
+  return { files, dir };
+}
+test("USB revisions reject stale writers, reuse media and recover the other slot after a torn write", async () => {
+  const { files, dir } = usbMock(),
+    c = demo(),
+    asset = {
+      id: "asset",
+      name: "Карта.txt",
+      mime: "text/plain" as const,
+      size: 4,
+      session: "",
+      tags: "",
+      group: "",
+    };
+  c.files.push(asset);
+  let reads = 0;
+  const load = async () => {
+    reads++;
+    return new Blob(["abcd"]);
+  };
+  const first = await publish(dir, c, undefined, load);
+  expect(await stamp(c)).toBe(await stamp(first.campaign));
+  c.name = "Другая глава";
+  const second = await publish(dir, c, first, load);
+  expect(reads).toBe(1);
+  expect((await readDisk(dir)).current?.campaign.name).toBe(c.name);
+  await expect(publish(dir, c, first, load)).rejects.toThrow("изменилась");
+  files.set("desk-a.json", new Blob(["{"]));
+  expect((await readDisk(dir)).current?.digest).toBe(first.digest);
+  files.set("dd-" + second.media[0] + ".bin", new Blob(["abce"]));
+  await expect(mediaFile(dir, asset, second.media[0])).rejects.toThrow(
+    "Повреждён",
+  );
+  files.set("desk-b.json", new Blob(["bad"]));
+  await expect(readDisk(dir)).rejects.toThrow("недоступны");
+});
+test("USB write failure cannot advance the previous checkpoint", async () => {
+  const { dir } = usbMock(),
+    c = demo();
+  const fail = async () => {
+    throw Error("removed");
+  };
+  const first = await publish(dir, c, undefined, fail);
+  c.files.push({
+    id: "a",
+    name: "Фото",
+    mime: "image/jpeg",
+    size: 5,
+    session: "",
+    tags: "",
+    group: "",
+  });
+  await expect(publish(dir, c, first, fail)).rejects.toThrow("removed");
+  expect((await readDisk(dir)).current?.digest).toBe(first.digest);
+});

@@ -81,7 +81,7 @@ export function saveFile(data: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 // SHA-256 over an ordered sequence of 2 MiB block digests. File data stays in Blob storage.
-async function checksum(list: unknown, media: Blob) {
+export async function checksum(list: unknown, media: Blob) {
   if (!globalThis.crypto?.subtle)
     throw Error("Для проверки копии требуется HTTPS или localhost.");
   const step = 2 * 1024 * 1024,
@@ -189,6 +189,110 @@ export async function backup(list: Campaign[], compact = false) {
       ".ddesk",
   );
 }
+export function validateCampaign(raw: unknown) {
+  const c = schema.parse(raw);
+
+  for (const rows of [
+    c.files,
+    c.entries,
+    c.battle.actors,
+    c.presets,
+    c.atmospheres || [],
+    c.templates,
+    c.world?.events ?? [],
+    c.relations ?? [],
+    c.tables ?? [],
+  ])
+    if (new Set(rows.map((r) => r.id)).size !== rows.length)
+      throw Error("Повтор идентификатора");
+  const tableIds = new Set(c.tables?.map((t) => t.id));
+  if (Object.values(c.sources ?? {}).some((k) => !tableIds.has(k)))
+    throw Error("Нет таблицы генератора");
+  const cards = new Set(
+    c.entries.filter((e) => e.kind === "card").map((e) => e.id),
+  );
+  const pairs = new Set<string>();
+  for (const r of c.relations ?? []) {
+    const pair = r.from + ":" + (r.to ?? "");
+    if (
+      !cards.has(r.from) ||
+      (r.to && !cards.has(r.to)) ||
+      r.from === r.to ||
+      pairs.has(pair)
+    )
+      throw Error("Некорректная связь");
+    pairs.add(pair);
+  }
+  const filesById = new Map(c.files.map((f) => [f.id, f]));
+  for (const a of [...(c.atmospheres || []), ...c.presets]) {
+    const layers = a.layers || [];
+    if (new Set(layers.map((l) => l.key)).size !== layers.length)
+      throw Error("Повтор слоя атмосферы");
+    for (const l of layers) {
+      if (
+        l.key.startsWith("@")
+          ? !Object.prototype.hasOwnProperty.call(beds, l.key.slice(1))
+          : filesById.get(l.key)?.role !== "bed"
+      )
+        throw Error("Неизвестный слой атмосферы");
+    }
+  }
+  for (const entry of c.entries) {
+    const ids = new Set(entry.panels?.map((p) => p.id));
+    if (
+      (entry.panels && entry.kind !== "session") ||
+      ids.size !== (entry.panels?.length ?? 0) ||
+      (entry.activePanel && !ids.has(entry.activePanel))
+    )
+      throw Error("Повреждены панели сессии");
+    for (const panel of entry.panels ?? [])
+      for (const b of panel.buttons) {
+        if (
+          b.key.startsWith("@")
+            ? !Object.prototype.hasOwnProperty.call(cues, b.key.slice(1))
+            : filesById.get(b.key)?.role !== "cue"
+        )
+          throw Error("Неизвестный эффект панели");
+      }
+    if (
+      entry.cue &&
+      (entry.cue.startsWith("@")
+        ? !Object.prototype.hasOwnProperty.call(cues, entry.cue.slice(1))
+        : filesById.get(entry.cue)?.role !== "cue")
+    )
+      throw Error("Неизвестный эффект сцены");
+    if (entry.track && !filesById.get(entry.track)?.mime.startsWith("audio"))
+      throw Error("Отсутствует трек сцены");
+  }
+  const byId = new Map(c.entries.map((e) => [e.id, e.kind]));
+  for (const e of c.entries) {
+    if (e.outcomes) {
+      if (
+        e.kind !== "note" ||
+        new Set(e.outcomes.map((o) => o.id)).size !== e.outcomes.length
+      )
+        throw Error("Повреждены последствия решения");
+      for (const o of e.outcomes)
+        if (
+          (o.target &&
+            !["scene", "session", "card"].includes(byId.get(o.target) ?? "")) ||
+          (o.afterSession &&
+            (o.target || byId.get(o.afterSession) !== "session")) ||
+          (o.event && byId.get(o.event) !== "note")
+        )
+          throw Error("Повреждена ссылка последствия");
+    }
+    const parent = (
+      { scene: "session", session: "chapter", chapter: "arc" } as Record<
+        string,
+        string
+      >
+    )[e.kind];
+    if (parent && byId.get(e.parent) !== parent)
+      throw Error("Повреждена иерархия");
+  }
+  return c;
+}
 export async function inspect(data: Blob) {
   const head = await data.slice(0, 8).text(),
     len = +head;
@@ -205,109 +309,8 @@ export async function inspect(data: Blob) {
     throw Error("Неизвестный формат или версия");
   let pos = len + 8;
   const result = m.list.map((raw: unknown) => {
-    const c = schema.parse(raw);
+    const c = validateCampaign(raw);
     c.id = id();
-    for (const rows of [
-      c.files,
-      c.entries,
-      c.battle.actors,
-      c.presets,
-      c.atmospheres || [],
-      c.templates,
-      c.world?.events ?? [],
-      c.relations ?? [],
-      c.tables ?? [],
-    ])
-      if (new Set(rows.map((r) => r.id)).size !== rows.length)
-        throw Error("Повтор идентификатора");
-    const tableIds = new Set(c.tables?.map((t) => t.id));
-    if (Object.values(c.sources ?? {}).some((k) => !tableIds.has(k)))
-      throw Error("Нет таблицы генератора");
-    const cards = new Set(
-      c.entries.filter((e) => e.kind === "card").map((e) => e.id),
-    );
-    const pairs = new Set<string>();
-    for (const r of c.relations ?? []) {
-      const pair = r.from + ":" + (r.to ?? "");
-      if (
-        !cards.has(r.from) ||
-        (r.to && !cards.has(r.to)) ||
-        r.from === r.to ||
-        pairs.has(pair)
-      )
-        throw Error("Некорректная связь");
-      pairs.add(pair);
-    }
-    const filesById = new Map(c.files.map((f) => [f.id, f]));
-    for (const a of [...(c.atmospheres || []), ...c.presets]) {
-      const layers = a.layers || [];
-      if (new Set(layers.map((l) => l.key)).size !== layers.length)
-        throw Error("Повтор слоя атмосферы");
-      for (const l of layers) {
-        if (
-          l.key.startsWith("@")
-            ? !Object.prototype.hasOwnProperty.call(beds, l.key.slice(1))
-            : filesById.get(l.key)?.role !== "bed"
-        )
-          throw Error("Неизвестный слой атмосферы");
-      }
-    }
-    for (const entry of c.entries) {
-      const ids = new Set(entry.panels?.map((p) => p.id));
-      if (
-        (entry.panels && entry.kind !== "session") ||
-        ids.size !== (entry.panels?.length ?? 0) ||
-        (entry.activePanel && !ids.has(entry.activePanel))
-      )
-        throw Error("Повреждены панели сессии");
-      for (const panel of entry.panels ?? [])
-        for (const b of panel.buttons) {
-          if (
-            b.key.startsWith("@")
-              ? !Object.prototype.hasOwnProperty.call(cues, b.key.slice(1))
-              : filesById.get(b.key)?.role !== "cue"
-          )
-            throw Error("Неизвестный эффект панели");
-        }
-      if (
-        entry.cue &&
-        (entry.cue.startsWith("@")
-          ? !Object.prototype.hasOwnProperty.call(cues, entry.cue.slice(1))
-          : filesById.get(entry.cue)?.role !== "cue")
-      )
-        throw Error("Неизвестный эффект сцены");
-      if (entry.track && !filesById.get(entry.track)?.mime.startsWith("audio"))
-        throw Error("Отсутствует трек сцены");
-    }
-    const byId = new Map(c.entries.map((e) => [e.id, e.kind]));
-    for (const e of c.entries) {
-      if (e.outcomes) {
-        if (
-          e.kind !== "note" ||
-          new Set(e.outcomes.map((o) => o.id)).size !== e.outcomes.length
-        )
-          throw Error("Повреждены последствия решения");
-        for (const o of e.outcomes)
-          if (
-            (o.target &&
-              !["scene", "session", "card"].includes(
-                byId.get(o.target) ?? "",
-              )) ||
-            (o.afterSession &&
-              (o.target || byId.get(o.afterSession) !== "session")) ||
-            (o.event && byId.get(o.event) !== "note")
-          )
-            throw Error("Повреждена ссылка последствия");
-      }
-      const parent = (
-        { scene: "session", session: "chapter", chapter: "arc" } as Record<
-          string,
-          string
-        >
-      )[e.kind];
-      if (parent && byId.get(e.parent) !== parent)
-        throw Error("Повреждена иерархия");
-    }
     const files = c.files.map((f) => {
       const start = pos;
       pos += f.size;
