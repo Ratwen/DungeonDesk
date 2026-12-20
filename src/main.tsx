@@ -7,6 +7,7 @@ import {
 } from "./chronicle";
 import { ImprovPanel } from "./ImprovPanel";
 import { OutcomeEditor, ReminderList } from "./Consequences";
+import { Prep, LivePlan } from "./SessionPlan";
 import { Relations, Bonds } from "./Relations";
 import { Calendar, CalendarButton } from "./Calendar";
 import { Journal, TrackFields, pages as journalTabs } from "./Journal";
@@ -747,6 +748,10 @@ function Scenario() {
     <>
       <div class="row heading" style={{ flexWrap: "wrap" }}>
         <h2>Сценарий</h2>
+        <button onClick={() => openModal("План сессии")}>
+          <ClipboardList />
+          План сессии
+        </button>
         <CalendarButton c={c} open={() => openModal("Календарь")} />
         <span class="space" />
         <div class="switch">
@@ -819,6 +824,7 @@ function Scenario() {
               </div>
               <ReminderList key={e.id} c={c} save={save} visit={visit} live />
               <LastTime c={c} visit={visit} />
+              <LivePlan c={c} visit={visit} />
             </>
           )}
           {e.read && (
@@ -2647,9 +2653,11 @@ function Dialog() {
         class={
           modal === "Саундпад"
             ? "pad-dialog"
-            : modal === "Календарь"
-              ? "calendar-dialog"
-              : ""
+            : modal === "План сессии"
+              ? "prep-dialog"
+              : modal === "Календарь"
+                ? "calendar-dialog"
+                : ""
         }
         role="dialog"
         aria-modal="true"
@@ -2667,7 +2675,9 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {modal === "Отношения" ? (
+        {modal === "План сессии" ? (
+          <Prep c={c} save={save} visit={visit} open={openModal} />
+        ) : modal === "Отношения" ? (
           <Relations c={c} save={save} initial={selected} />
         ) : modal === "Календарь" ? (
           <Calendar c={c} save={save} visit={visit} />

@@ -2011,3 +2011,41 @@ test("new offline ship mix and horn play and stop", async ({ page: p }) => {
   await p.locator("[role=dialog] .mute").click();
   await expect.poll(() => signal(p)).toBe(0);
 });
+
+test("prepare a future session, pin a thread and launch explicitly", async ({
+  page: p,
+}) => {
+  const d = p.getByRole("dialog");
+  await click(p, "Задания");
+  await d.getByLabel("Что создать").selectOption("Сюжетная линия");
+  await d.getByLabel("Название задания или линии").fill("Тайна реки");
+  await click(p, "Добавить");
+  await click(p, "Закрыть");
+  await click(p, "План сессии");
+  await d.getByLabel("Название сессии", { exact: true }).fill("К переправе");
+  await click(p, "Добавить · Название сессии");
+  await d.getByLabel("Пункт подготовки", { exact: true }).fill("Карта");
+  await click(p, "Добавить · Пункт подготовки");
+  await d.getByLabel("Карта", { exact: true }).check();
+  await d.getByLabel("Название сцены", { exact: true }).fill("Причал в тумане");
+  await click(p, "Добавить · Название сцены");
+  await click(p, "Выбрать из сводки");
+  await d.getByLabel("Следующий шаг").fill("Найти лодку");
+  await click(p, "В план · Тайна реки");
+  await click(p, "Закрыть");
+  await saved(p);
+  await p.reload();
+  await saved(p);
+  await expect(
+    p.getByRole("heading", { name: "У Нефритовых ворот" }),
+  ).toBeVisible();
+  await click(p, "План сессии");
+  await expect(d.getByLabel("Карта", { exact: true })).toBeChecked();
+  await expect(d.getByText("Найти лодку")).toBeVisible();
+  await click(p, "Перейти к проведению");
+  await expect(
+    p.getByRole("heading", { name: "Причал в тумане" }),
+  ).toBeVisible();
+  await p.getByText("План на сегодня").click();
+  await expect(p.locator("main")).toContainText("Найти лодку");
+});

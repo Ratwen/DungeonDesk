@@ -1,0 +1,93 @@
+section.prep-dialog {
+  width: min(96vw, 1020px);
+}
+.prep-dialog h2 {
+  font-size: clamp(18px, 4vw, 27px);
+}
+.prep {
+  overflow-wrap: anywhere;
+}
+.prep-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.prep article {
+  padding: 14px;
+  background: #191a1e;
+  margin: 0 0 12px;
+}
+.prep h4,
+.prep .row,
+.prep .wrap,
+.prep p,
+.prep label,
+.prep article > button {
+  margin: 8px 0;
+}
+.prep .grow,
+.prep label,
+.prep select,
+.prep-grid > * {
+  min-width: 0;
+}
+.prep label.grow {
+  flex-basis: 220px;
+}
+.prep button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.prep .scene-edit {
+  width: 100%;
+  justify-content: flex-start;
+}
+.prep .prep-tabs {
+  margin: 16px 0;
+}
+.prep-tabs button {
+  flex: auto;
+  justify-content: center;
+}
+.prep summary {
+  padding: 10px 0;
+  cursor: pointer;
+  color: var(--gold);
+}
+.prep-track {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.prep-track p {
+  white-space: pre-wrap;
+}
+.prep .due-now {
+  color: #ffa18d;
+}
+@media (max-width: 720px) {
+  .prep-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .prep article {
+    padding: 10px;
+  }
+  .prep-dialog {
+    padding: 12px;
+  }
+  .prep button {
+    padding-inline: 8px;
+  }
+}
+.prep .grow {
+  flex: 1;
+}
+.prep .row input[type="checkbox"] {
+  width: 24px;
+  flex-shrink: 0;
+}
+.prep .wrap label.grow {
+  flex: 1 1 220px;
+}

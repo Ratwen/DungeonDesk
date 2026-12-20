@@ -584,3 +584,42 @@ test("soundscape presets use available layers and unique ids", () => {
       expect(Object.hasOwnProperty.call(beds, layer.key.slice(1))).toBe(true);
   }
 });
+
+import {
+  createPlan,
+  nextSession,
+  openThreads,
+  prepReminders,
+  previousRecap,
+} from "../src/prep";
+test("prep groups open work, preserves isolated tasks and previews without starting a session", async () => {
+  const c = demo(),
+    s = c.entries.find((e) => e.id === c.session)!,
+    before = c.active;
+  const line = logNote(c, "Сюжетная линия", "Река");
+  const t = logNote(c, "Задача", "Мост");
+  t.thread = line.id;
+  t.phase = "Отложено";
+  const done = logNote(c, "Задача", "Готово");
+  done.phase = "Выполнено";
+  const decision = logNote(c, "Решение", "В пути");
+  const o = addOutcome(decision);
+  o.text = "Вода поднимается";
+  o.afterSession = s.id;
+  const recap = saveRecap(c, s, "Итог", "Начало");
+  expect(openThreads(c).groups[0].tasks).toEqual([t]);
+  line.phase = "Провалено";
+  expect(openThreads(c).loose).toEqual([t]);
+  const next = createPlan(c, s.parent, "Переправа")!;
+  expect(nextSession(c)).toBe(next.id);
+  expect(previousRecap(c, next.id)).toBe(recap);
+  expect(prepReminders(c, next.id).map((r) => r.o)).toEqual([o]);
+  expect(prepReminders(c, s.id)).toHaveLength(0);
+  expect([c.session, c.active, o.state]).toEqual([s.id, before, "waiting"]);
+  next.links = [t.id];
+  next.nextStep = "Встреча";
+  next.tasks = [{ text: "Карта", done: false }];
+  expect(
+    (await inspect(pack([c], [])))[0].c.entries.find((e) => e.id === next.id),
+  ).toEqual(next);
+});

@@ -1,5 +1,6 @@
 import { Bonds } from "./Relations";
 import type { Campaign, Entry } from "./core";
+import { previousRecap } from "./prep";
 import { activeTrack, timeline } from "./chronicle";
 import { Markdown } from "./markdown";
 import { Check, Users, ScrollText } from "lucide-preact";
@@ -109,26 +110,7 @@ export function LastTime({
   c: Campaign;
   visit: (id: string) => void;
 }) {
-  const sessions = c.entries.filter((e) => e.kind === "session");
-  const prior = sessions.slice(
-    0,
-    Math.max(
-      0,
-      sessions.findIndex((s) => s.id === c.session),
-    ),
-  );
-  const recaps = new Map<string, Entry>();
-  for (const e of c.entries)
-    if (
-      e.kind === "note" &&
-      e.type === "Итоги сессии" &&
-      (!recaps.has(e.parent) || recaps.get(e.parent)!.date < e.date)
-    )
-      recaps.set(e.parent, e);
-  const recap = prior
-    .reverse()
-    .map((s) => recaps.get(s.id))
-    .find(Boolean);
+  const recap = previousRecap(c, c.session);
   if (!recap) return null;
   return (
     <details class="previous-game">
