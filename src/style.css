@@ -1,3 +1,24 @@
+@font-face {
+  font-family: Adys;
+  src: url("/ADYS-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Adys;
+  src: url("/ADYS-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+}
+code,
+pre,
+kbd,
+samp,
+option,
+optgroup,
+input::file-selector-button {
+  font-family: inherit;
+}
 * {
   box-sizing: border-box;
 }
@@ -6,7 +27,8 @@ body {
   background: #121316;
   color: #e8e3db;
   font:
-    15px/1.45 "Segoe UI",
+    15px/1.5 Adys,
+    "Segoe UI",
     Arial,
     sans-serif;
   --gold: #cfb181;
@@ -83,7 +105,7 @@ p {
 h1,
 h2,
 .brand {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: inherit;
 }
 h1 {
   font-size: clamp(26px, 2.6vw, 42px);
@@ -331,7 +353,7 @@ pre {
   border-left: 3px solid #b49a70;
 }
 .quote .prose {
-  font-family: Georgia, serif;
+  font-family: inherit;
   font-size: calc(var(--font) + 2px);
   font-style: italic;
   color: #e7d9c2;

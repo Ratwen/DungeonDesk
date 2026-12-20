@@ -1937,3 +1937,30 @@ test("world quest deadline opens the linked task when due", async ({
     p.getByRole("heading", { name: "Доставить печать" }),
   ).toBeVisible();
 });
+
+test("Adys regular and bold load offline across the desk", async ({
+  page: p,
+}) => {
+  await p.evaluate(() =>
+    navigator.serviceWorker.ready
+      .then(() => document.fonts.ready)
+      .then(() => true),
+  );
+  await p.context().setOffline(true);
+  await p.reload();
+  await saved(p);
+  await p.keyboard.press("Alt+i");
+  expect(
+    await p.evaluate(async () => {
+      const faces = await Promise.all(
+        [400, 700].map((w) => document.fonts.load(w + " 16px Adys", "Шёпот")),
+      );
+      return (
+        faces.every((set) => set.length === 1 && set[0].status === "loaded") &&
+        Array.from(
+          document.querySelectorAll("h1,h2,button,textarea,select,input"),
+        ).every((el) => getComputedStyle(el).fontFamily.startsWith("Adys"))
+      );
+    }),
+  ).toBe(true);
+});

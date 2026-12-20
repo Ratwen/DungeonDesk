@@ -884,3 +884,8 @@ SOFTWARE.
 
 This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 Russian abridgment, stat formatting and mechanics adapted for DungeonDesk.
+
+ADYS Regular & Bold © 2017 Kristina Kostova, https://adysfont.com/
+Unmodified font files under CC BY-ND 4.0 https://creativecommons.org/licenses/by-nd/4.0/
+https://adysfont.com/wp-content/uploads/2022/05/ADYS-Regular-V5-4.otf
+https://adysfont.com/wp-content/uploads/2022/05/ADYS-Bold-V5-4.otf

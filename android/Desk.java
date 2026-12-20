@@ -62,7 +62,8 @@ public final class Desk extends Activity {
                 String path = u.getPath();
                 if (ORIGIN.equals(u.getScheme() + "://" + u.getAuthority()) && path != null
                         && path.matches("/(assets/)?[a-zA-Z0-9_-]+([.][a-zA-Z0-9_-]+)*[.][a-zA-Z0-9]+")) {
-                    String mime = path.endsWith(".js") ? "application/javascript" :
+                    String mime = path.endsWith(".otf") ? "font/otf" :
+                        path.endsWith(".js") ? "application/javascript" :
                         path.endsWith(".css") ? "text/css" : path.endsWith(".html") ? "text/html" :
                         path.endsWith(".png") ? "image/png" : path.endsWith(".svg") ? "image/svg+xml" :
                         "application/json";

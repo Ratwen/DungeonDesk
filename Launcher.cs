@@ -10,7 +10,7 @@ using System.Collections.Generic;
 
 class Launcher {
     static readonly Dictionary<string,string> Mime = new Dictionary<string,string> {
-        {".html","text/html; charset=utf-8"}, {".css","text/css"}, {".js","text/javascript"},
+        {".otf","font/otf"}, {".html","text/html; charset=utf-8"}, {".css","text/css"}, {".js","text/javascript"},
         {".webmanifest","application/manifest+json"}, {".svg","image/svg+xml"}, {".png","image/png"}
     };
     static int port = 4173;
