@@ -25,7 +25,7 @@ jobs:
           docker build -t desk-test -f debian/Testfile .
       - name: Launch desktop icon offline and verify fullscreen
         run: |
-          docker run --rm --network none --shm-size=256m desk-test
+          timeout -k 10s 100s docker run --init --rm --network none --shm-size=256m desk-test
       - name: Checksums
         run: cd packages && sha256sum *.deb > Debian-SHA256SUMS.txt
       - uses: actions/upload-artifact@v4

@@ -1,11 +1,12 @@
 #!/bin/sh
-set -eu
+set -eux
+export LANG=C.UTF-8
 openbox >/tmp/wm.log 2>&1 &
 sleep 1
 desktop=/usr/share/applications/dungeondesk.desktop
 desktop-file-validate "$desktop"
 test -s /usr/share/icons/hicolor/512x512/apps/dungeondesk.png
-gio launch "$desktop"
+timeout 10 gio launch "$desktop"
 for i in $(seq 1 60); do
   window=$(xdotool search --onlyvisible --name 'DungeonDesk' 2>/dev/null | head -1)
   if [ -n "$window" ] && xprop -id "$window" _NET_WM_STATE | grep -q '_NET_WM_STATE_FULLSCREEN'; then break; fi
@@ -15,7 +16,7 @@ test -n "$window"
 xprop -id "$window" _NET_WM_STATE | grep '_NET_WM_STATE_FULLSCREEN'
 xdotool getwindowgeometry "$window"
 url=http://127.0.0.1:4173/
-curl -fsS "$url" | grep -q '<title>DungeonDesk'
+curl --max-time 5 -fsS "$url" | grep -q '<title>DungeonDesk'
 curl -fsS "${url}sw.js" >/dev/null
 test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: other.invalid' "$url")" = 403
 timeout 5 dungeondesk
