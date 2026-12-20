@@ -2132,3 +2132,25 @@ test("offline touch plan links a participant and returns from the diagram to the
     await ctx.close();
   }
 });
+
+test("Debian icon opens an offline-capable desk with touch exit", async ({
+  context,
+}) => {
+  const p = await context.newPage();
+  await p.goto("/?desktop=debian");
+  await saved(p);
+  await click(p, "Настройки");
+  const exit = button(p, "Закрыть DungeonDesk");
+  await expect(exit).toBeEnabled();
+  p.once("dialog", (d) => d.dismiss());
+  await exit.click();
+  await expect(exit).toBeVisible();
+  p.once("dialog", (d) => d.accept());
+  await p.route("**/desk-exit", (r) => r.fulfill({ status: 204 }));
+  const [req] = await Promise.all([
+    p.waitForRequest("**/desk-exit"),
+    exit.click(),
+  ]);
+  expect(req.method()).toBe("POST");
+  expect(req.headers()["x-desk-exit"]).toBe("1");
+});

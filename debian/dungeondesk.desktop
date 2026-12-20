@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DungeonDesk
+Comment=Offline tabletop RPG game master screen
+Comment[ru]=Автономный экран мастера настольных ролевых игр
+Exec=/usr/bin/dungeondesk
+Icon=dungeondesk
+Terminal=false
+StartupWMClass=DungeonDesk
+Categories=Game;RolePlaying;

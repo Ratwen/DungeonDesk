@@ -1,0 +1,8 @@
+FROM debian:bookworm-slim
+COPY packages/*.deb /tmp/
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/*.deb desktop-file-utils libglib2.0-bin openbox xvfb xauth xdotool x11-utils curl dbus-daemon && useradd --create-home tester
+# Only this isolated offline test container lacks a usable browser sandbox.
+RUN echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"' > /etc/chromium.d/ci-only
+COPY debian/test.sh /tmp/test.sh
+USER tester
+CMD ["xvfb-run","-a","dbus-run-session","--","sh","/tmp/test.sh"]

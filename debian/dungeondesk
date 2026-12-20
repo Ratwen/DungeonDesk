@@ -1,0 +1,89 @@
+#!/usr/bin/python3 -I
+"""Run the installed web assets for the lifetime of a dedicated Chromium window."""
+import fcntl
+import os
+from pathlib import Path
+import re
+import subprocess
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+HOST = "127.0.0.1"
+PORT = 4173
+ROOT = Path("/usr/share/dungeondesk/web")
+PROFILE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "dungeondesk"
+
+
+class DeskHandler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
+                      ".js": "text/javascript", ".webmanifest": "application/manifest+json",
+                      ".otf": "font/otf"}
+
+    def do_POST(self):
+        if (self.path != "/desk-exit" or self.headers.get("Host") != f"{HOST}:{PORT}"
+                or self.headers.get("Origin") != f"http://{HOST}:{PORT}"
+                or self.headers.get("X-Desk-Exit") != "1"):
+            self.send_error(403)
+            return
+        self.send_response(204)
+        self.end_headers()
+        self.server.closing.set()
+
+    def send_head(self):
+        path = self.path.partition("?")[0]
+        if self.headers.get("Host") != f"{HOST}:{PORT}":
+            self.send_error(403)
+            return
+        if path != "/" and not re.fullmatch(r"/(?:assets/)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", path):
+            self.send_error(404)
+            return
+        self.path = "/index.html" if path == "/" else path
+        return super().send_head()
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        super().end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    PROFILE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (PROFILE / "launcher.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        os.chdir(ROOT)
+        try:
+            server = ThreadingHTTPServer((HOST, PORT), DeskHandler)
+        except OSError:
+            subprocess.run(["/usr/bin/zenity", "--error", "--title=DungeonDesk",
+                            "--text=Порт 4173 занят. Остановите прежний сервер DungeonDesk и повторите запуск."])
+            return
+        with server:
+            server.closing = threading.Event()
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                result = subprocess.Popen([
+                    "/usr/bin/chromium", "--user-data-dir=" + str(PROFILE / "browser"),
+                    "--no-first-run", "--no-default-browser-check",
+                    "--disable-background-mode", "--start-fullscreen",
+                    "--class=DungeonDesk", f"http://{HOST}:{PORT}/?desktop=debian"
+                ])
+                while result.poll() is None:
+                    if server.closing.wait(0.5):
+                        result.terminate()
+                        result.wait()
+                        break
+                if result.returncode and not server.closing.is_set():
+                    subprocess.run(["/usr/bin/zenity", "--error", "--title=DungeonDesk",
+                                    "--text=Не удалось запустить Chromium. Проверьте установку браузера."])
+            finally:
+                server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

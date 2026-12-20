@@ -2511,6 +2511,28 @@ function Preferences() {
   return (
     <>
       <h2>Настройки</h2>
+      {location.search === "?desktop=debian" && (
+        <button
+          disabled={dirty || !!saving}
+          onClick={() => {
+            if (confirm("Закрыть DungeonDesk?"))
+              fetch("/desk-exit", {
+                method: "POST",
+                headers: { "X-Desk-Exit": "1" },
+              })
+                .then((r) => {
+                  if (!r.ok) throw Error();
+                })
+                .catch(() =>
+                  fail(
+                    new Error("Не удалось закрыть окно. Используйте Alt+F4."),
+                  ),
+                );
+          }}
+        >
+          Закрыть DungeonDesk
+        </button>
+      )}
       <small>
         Шрифт Adys Regular и Bold © Кристина Костова · adysfont.com · CC BY-ND
         4.0 · без изменений
