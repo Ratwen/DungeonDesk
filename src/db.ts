@@ -1,3 +1,4 @@
+import { external, type Link } from "./drive";
 import { android, exportAndroid } from "./android";
 import { beds, cues } from "./synthesis";
 import Dexie, { type Table } from "dexie";
@@ -19,6 +20,7 @@ export type Staged = {
   parts?: { index: number; data: Blob }[];
 };
 export const db = new Dexie("DungeonDesk") as Dexie & {
+  portable: Table<Link, string>;
   snapshots: Table<Snapshot, string>;
   staged: Table<Staged, string>;
   previews: Table<
@@ -51,6 +53,7 @@ db.version(3).stores({
   previews: "[campaign+id+limit],campaign,[campaign+id],created",
 });
 db.version(4).stores({ snapshots: "id,campaign,created", staged: "slot" });
+db.version(5).stores({ portable: "id" });
 // Derived images are disposable. A failed cache write must never block the map.
 export async function cachePreview(
   campaign: string,
@@ -59,8 +62,11 @@ export async function cachePreview(
   data: Blob,
 ) {
   if (data.size > 2 * 1024 * 1024) return;
-  await db.transaction("rw", db.files, db.previews, async () => {
-    if (!(await db.files.where("[campaign+id]").equals([campaign, id]).count()))
+  await db.transaction("rw", db.files, db.previews, db.portable, async () => {
+    if (
+      !(await db.portable.get(campaign)) &&
+      !(await db.files.where("[campaign+id]").equals([campaign, id]).count())
+    )
       return;
     await db.previews.put({ campaign, id, limit, data, created: Date.now() });
     const excess = (await db.previews.count()) - 16;
@@ -69,7 +75,7 @@ export async function cachePreview(
 }
 export async function blob(c: Campaign, k: string) {
   const row = await db.files.get([c.id, k]);
-  if (!row) throw Error("Файл недоступен");
+  if (!row) return external(c, k);
   return row.data;
 }
 export function saveFile(data: Blob, name: string) {

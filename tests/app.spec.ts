@@ -2154,3 +2154,148 @@ test("Debian icon opens an offline-capable desk with touch exit", async ({
   expect(req.method()).toBe("POST");
   expect(req.headers()["x-desk-exit"]).toBe("1");
 });
+
+async function usbSetup(p: Page) {
+  await p.addInitScript(() =>
+    Object.defineProperty(window, "showDirectoryPicker", {
+      configurable: true,
+      value: async () =>
+        (await navigator.storage.getDirectory()).getDirectoryHandle("thumb", {
+          create: true,
+        }),
+    }),
+  );
+  await p.reload();
+  if (p.viewportSize()!.width < 1000) await click(p, "Навигация");
+  await click(p, "Кампании");
+}
+async function moveUsb(from: Page, to: Page) {
+  const data = await from.evaluate(async () => {
+    const dir = await window.showDirectoryPicker();
+    const files: [string, number[]][] = [];
+    for await (const [name, file] of dir.entries())
+      files.push([
+        name,
+        Array.from(new Uint8Array(await (await file.getFile()).arrayBuffer())),
+      ]);
+    return files;
+  });
+  await to.evaluate(async (files) => {
+    const dir = await window.showDirectoryPicker();
+    for (const [name, bytes] of files) {
+      const writer = await (
+        await dir.getFileHandle(name, { create: true })
+      ).createWritable();
+      await writer.write(new Uint8Array(bytes));
+      await writer.close();
+    }
+  }, data);
+}
+const usbName = (p: Page) => p.getByLabel("Название кампании", { exact: true });
+const usbStatus = (p: Page, msg: string) =>
+  expect(p.locator(".usb")).toContainText(msg, { timeout: 8500 });
+async function eject(p: Page) {
+  await click(p, "Завершить запись");
+  await usbStatus(p, "можно извлечь");
+}
+test("USB desktop to touch tablet and back with external media and conflict", async ({
+  page: p,
+  browser,
+}) => {
+  test.setTimeout(45000);
+  await usbSetup(p);
+  await click(p, "Создать копию на флешке");
+  await usbStatus(p, "версия 1");
+  await usbName(p).fill("Перевал");
+  await usbStatus(p, "версия 2");
+  await click(p, "Музыка");
+  await p
+    .locator("input[type=file]")
+    .setInputFiles({ name: "test.wav", mimeType: "audio/wav", buffer: wav() });
+  await click(p, "Кампании");
+  await usbStatus(p, "версия 3");
+  await eject(p);
+  expect(
+    await p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const db = indexedDB.open("DungeonDesk");
+          db.onsuccess = () => {
+            const req = db.result
+              .transaction("files")
+              .objectStore("files")
+              .count();
+            req.onsuccess = () => resolve(req.result);
+          };
+        }),
+    ),
+  ).toBe(0);
+  const ctx = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 800, height: 1000 },
+  });
+  try {
+    const t = await ctx.newPage();
+    await t.goto(p.url());
+    await usbSetup(t);
+    await moveUsb(p, t);
+    await button(t, "Открыть с флешки").tap();
+    await expect(usbName(t)).toHaveValue("Перевал");
+    const download = t.waitForEvent("download");
+    await click(t, "Экспорт кампании");
+    expect(
+      readFileSync(await (await download).path()).includes(wav()),
+    ).toBeTruthy();
+    await usbName(t).fill("После сессии");
+    await eject(t);
+    await moveUsb(t, p);
+    await click(p, "Открыть с флешки");
+    await expect(usbName(p)).toHaveValue("После сессии");
+    await eject(p);
+    await usbName(p).fill("На ПК");
+    await usbStatus(p, "не подключена");
+    await usbName(t).fill("На планшете");
+    await click(t, "Открыть с флешки");
+    await usbStatus(t, "версия 5");
+    await eject(t);
+    await moveUsb(t, p);
+    p.once("dialog", (d) => d.accept());
+    await click(p, "Открыть с флешки");
+    await expect(usbName(p)).toHaveValue("На планшете");
+    await expect(
+      p.locator(".record").filter({ hasText: "На ПК" }),
+    ).toContainText("конфликт");
+  } finally {
+    await ctx.close();
+  }
+});
+test("USB lost during writing keeps offline changes across restart", async ({
+  page: p,
+}) => {
+  await usbSetup(p);
+  await click(p, "Создать копию на флешке");
+  await usbStatus(p, "версия 1");
+  const json = await p.evaluate(async () => {
+    const d = await window.showDirectoryPicker();
+    const s = await (
+      await (await d.getFileHandle("desk-b.json")).getFile()
+    ).text();
+    await d.removeEntry("desk-b.json");
+    return s;
+  });
+  await usbName(p).fill("Локальная заметка");
+  await usbStatus(p, "Только локально");
+  await usbSetup(p);
+  await expect(usbName(p)).toHaveValue("Локальная заметка");
+  await p.evaluate(async (s) => {
+    const d = await window.showDirectoryPicker();
+    const w = await (
+      await d.getFileHandle("desk-b.json", { create: true })
+    ).createWritable();
+    await w.write(s);
+    await w.close();
+  }, json);
+  await click(p, "Открыть с флешки");
+  await usbStatus(p, "версия 2");
+  await eject(p);
+});

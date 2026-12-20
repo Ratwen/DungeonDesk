@@ -7,6 +7,8 @@ import {
 } from "./chronicle";
 import { ImprovPanel } from "./ImprovPanel";
 import { OutcomeEditor, ReminderList } from "./Consequences";
+import * as drive from "./drive";
+import { DrivePanel } from "./DrivePanel";
 import { Prep, LivePlan } from "./SessionPlan";
 import { Relations, Bonds } from "./Relations";
 import { Calendar, CalendarButton } from "./Calendar";
@@ -200,6 +202,7 @@ function save() {
     try {
       await db.campaigns.put(target);
       edited(target.id);
+      drive.changed(target.id);
       dirty = false;
     } catch (e) {
       dirty = true;
@@ -220,7 +223,7 @@ window.addEventListener("resize", () => {
   }
 });
 window.onbeforeunload = (e) => {
-  if (dirty || saving) {
+  if (dirty || saving || drive.writing() || driveBusy) {
     e.preventDefault();
     e.returnValue = "";
   }
@@ -1859,6 +1862,7 @@ async function upload(file: File, kind: string) {
   });
   target.files = next;
   edited(target.id);
+  drive.changed(target.id);
   redraw();
 }
 let imports = Promise.resolve();
@@ -2335,17 +2339,63 @@ async function erase() {
   await pending;
   if (dirty) return;
   const target = c;
+  if (drive.attached(target.id))
+    return fail("Сначала завершите запись на флешку");
   const next = all.filter((r) => r !== target);
   if (!next.length) next.push(create("Новая кампания"));
-  await db.transaction("rw", db.files, db.campaigns, db.previews, async () => {
-    await db.previews.where("campaign").equals(target.id).delete();
-    await db.files.where("campaign").equals(target.id).delete();
-    await db.campaigns.delete(target.id);
-    if (all.length === 1) await db.campaigns.add(next[0]);
-  });
+  await db.transaction(
+    "rw",
+    db.files,
+    db.campaigns,
+    db.previews,
+    db.portable,
+    async () => {
+      await db.portable.delete(target.id);
+      await db.previews.where("campaign").equals(target.id).delete();
+      await db.files.where("campaign").equals(target.id).delete();
+      await db.campaigns.delete(target.id);
+      if (all.length === 1) await db.campaigns.add(next[0]);
+    },
+  );
+  drive.links.delete(target.id);
+  await drive.release(target.id);
   forgetMarker(target.id);
   all = next;
   await switchTo(all[0]);
+}
+let driveBusy = false;
+async function handleDrive(action: "copy" | "open" | "flush" | "disconnect") {
+  if (driveBusy) return;
+  const target = c;
+  driveBusy = true;
+  redraw();
+  try {
+    const folder =
+      action === "open" || action === "copy" ? await drive.pickFolder() : null;
+    await imports;
+    await pending;
+    if (dirty || target !== c)
+      throw Error("Проверьте локальное сохранение кампании");
+    if (folder) {
+      const next = await drive.connect(
+        folder,
+        action === "copy" ? target : undefined,
+      );
+      if (!next) return;
+      all = all.filter((r) => r.id !== next.id);
+      all.push(next);
+      await switchTo(next);
+      go(6);
+    } else if (action === "disconnect") {
+      mix.silence();
+      await drive.disconnect(c.id);
+    } else await drive.flush(c.id);
+  } catch (e) {
+    if (!(e instanceof DOMException && e.name === "AbortError")) fail(e);
+  } finally {
+    driveBusy = false;
+    redraw();
+  }
 }
 function Campaigns() {
   return (
@@ -2364,6 +2414,7 @@ function Campaigns() {
         </button>
         <Upload title="Восстановить" kind="backup" />
       </div>
+      <DrivePanel c={c} run={handleDrive} />
       {all.map((r) => (
         <button
           class={"record " + (r === c ? "chosen" : "")}
@@ -2371,6 +2422,11 @@ function Campaigns() {
         >
           {r.name}
           {r.archived ? " · Архив" : ""}
+          {drive.links.get(r.id)?.fork
+            ? " · USB · конфликт"
+            : drive.links.has(r.id)
+              ? " · USB"
+              : ""}
           <small>{r.system}</small>
         </button>
       ))}
@@ -2513,7 +2569,7 @@ function Preferences() {
       <h2>Настройки</h2>
       {location.search === "?desktop=debian" && (
         <button
-          disabled={dirty || !!saving}
+          disabled={dirty || !!saving || driveBusy || drive.writing()}
           onClick={() => {
             if (confirm("Закрыть DungeonDesk?"))
               fetch("/desk-exit", {
@@ -2927,7 +2983,10 @@ function App() {
             {all
               .filter((r) => !r.archived || r === c)
               .map((r) => (
-                <option value={r.id}>{r.name}</option>
+                <option value={r.id}>
+                  {drive.links.has(r.id) ? "USB · " : ""}
+                  {r.name}
+                </option>
               ))}
             <option value="manage">Все кампании…</option>
           </select>
@@ -2999,9 +3058,11 @@ function App() {
                 ? "Ошибка записи"
                 : saving
                   ? "Сохранение…"
-                  : offline
-                    ? "Сохранено локально"
-                    : "Локальная база"}
+                  : drive.links.has(c.id)
+                    ? drive.status(c.id)
+                    : offline
+                      ? "Сохранено локально"
+                      : "Локальная база"}
             </small>
           </nav>
         )}
@@ -3010,6 +3071,18 @@ function App() {
             page + "-" + c.id + "-" + c.active + "-" + selected + "-" + fileId
           }
         >
+          {driveBusy && (
+            <div class="shade usb-busy" role="status">
+              <article>
+                {drive.checking || "Проверяю носитель…"} Не извлекайте флешку.
+              </article>
+            </div>
+          )}
+          {drive.links.has(c.id) && page !== 6 && (
+            <button class="usb-indicator" onClick={() => go(6)}>
+              USB · {drive.status(c.id)}
+            </button>
+          )}
           <ResumeImport />
           <View />
         </main>
@@ -3076,6 +3149,10 @@ function App() {
   );
 }
 window.onkeydown = (e) => {
+  if (driveBusy) {
+    e.preventDefault();
+    return;
+  }
   if (e.key === "Escape") openModal();
   if (!e.altKey || modal) return;
   if (e.code === "KeyI") {
@@ -3089,6 +3166,7 @@ window.onkeydown = (e) => {
   e.preventDefault();
 };
 async function boot() {
+  await drive.initialize(() => redraw());
   all = await db.campaigns.toArray();
   if (!all.length) {
     const d = demo();

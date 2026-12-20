@@ -1,7 +1,15 @@
 import { useEffect, useState } from "preact/hooks";
 import { liveQuery } from "dexie";
 import { id, schema } from "./core";
-import { db, blob, seal, saveFile, failure, type Snapshot } from "./db";
+import {
+  db,
+  archive,
+  blob,
+  seal,
+  saveFile,
+  failure,
+  type Snapshot,
+} from "./db";
 
 const interval = 15 * 60 * 1000;
 const flag = "desk.auto.";
@@ -23,6 +31,7 @@ function enqueue(campaign: string, force: boolean) {
     if (!force && previous.some((r) => r.created > Date.now() - interval))
       return;
     const marker = getMarker(campaign);
+    const portable = await db.portable.get(campaign);
     const content = await db.transaction(
       "r",
       db.files,
@@ -33,12 +42,16 @@ function enqueue(campaign: string, force: boolean) {
         const c = schema.parse(raw);
         return {
           c,
-          parts: await Promise.all(c.files.map((f) => blob(c, f.id))),
+          parts: portable
+            ? []
+            : await Promise.all(c.files.map((f) => blob(c, f.id))),
         };
       },
     );
     if (!content) return;
-    const data = await seal([content.c], content.parts);
+    const data = portable
+      ? await archive([content.c], true)
+      : await seal([content.c], content.parts);
     await db.transaction("rw", db.snapshots, db.campaigns, async () => {
       if (!(await db.campaigns.get(campaign))) return;
       const dated = await db.snapshots.where({ campaign }).sortBy("created");
@@ -46,7 +59,7 @@ function enqueue(campaign: string, force: boolean) {
       await db.snapshots.add({
         id: id(),
         campaign,
-        name: content.c.name,
+        name: content.c.name + (portable ? " · без медиа" : ""),
         created: Date.now(),
         data,
       });
@@ -130,8 +143,9 @@ export function Snapshots({
         Автокопии каждые 15 минут при изменениях
       </label>
       <p>
-        До трёх версий каждой кампании с медиа на этом устройстве. При очистке
-        данных они исчезнут. Скачайте важные копии отдельно.
+        До трёх версий каждой кампании. Для кампаний на флешке здесь сохраняется
+        текстовая копия без медиа. При очистке данных они исчезнут. Скачайте
+        важные копии отдельно.
       </p>
       <button
         disabled={busy}

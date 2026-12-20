@@ -902,3 +902,27 @@ legend {
   background: #d5b88233;
   pointer-events: none;
 }
+
+.usb {
+  border-color: #9b805b;
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.usb p,
+.usb .wrap,
+.usb summary {
+  margin: 10px 0;
+}
+.usb summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.usb-indicator {
+  color: var(--gold);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.usb-busy {
+  z-index: 20;
+}
