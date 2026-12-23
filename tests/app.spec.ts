@@ -2302,3 +2302,27 @@ test("USB lost during writing keeps offline changes across restart", async ({
   await usbStatus(p, "версия 2");
   await eject(p);
 });
+
+test("type filters align with the search row across desktop and tablet widths", async ({
+  page: p,
+}) => {
+  for (const section of ["Энциклопедия", "Журнал"]) {
+    await p.setViewportSize({ width: 2560, height: 1320 });
+    await click(p, section);
+    for (const width of [2560, 1280, 800, 360]) {
+      await p.setViewportSize({ width, height: 820 });
+      const row = p
+        .locator("main > .row")
+        .filter({
+          has: p.getByPlaceholder("Поиск по названию, тегам и тексту"),
+        });
+      const field = p.locator("main > label select").first();
+      await expect(field).toBeVisible();
+      const a = (await row.boundingBox())!,
+        b = (await field.boundingBox())!;
+      expect(Math.abs(a.x - b.x)).toBeLessThan(1);
+      expect(Math.abs(a.width - b.width)).toBeLessThan(1);
+      expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+    }
+  }
+});

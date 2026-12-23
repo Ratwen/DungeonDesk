@@ -541,7 +541,7 @@ input[type="checkbox"] {
 }
 label {
   display: block;
-  margin: 10px 0;
+  margin-block: 10px;
   color: #ccc9c3;
 }
 textarea {
@@ -905,7 +905,7 @@ legend {
 
 .usb {
   border-color: #9b805b;
-  margin: 14px 0;
+  margin-block: 14px;
   overflow-wrap: anywhere;
 }
 .usb p,
