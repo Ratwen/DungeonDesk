@@ -1,6 +1,7 @@
 import { external, type Link } from "./drive";
 import { android, exportAndroid } from "./android";
 import { beds, cues } from "./synthesis";
+import { initMarkers } from "./markers";
 import Dexie, { type Table } from "dexie";
 import { schema, id, type Campaign, type Asset } from "./core";
 export type Snapshot = {
@@ -111,7 +112,14 @@ export async function seal(list: Campaign[], parts: Blob[]) {
 }
 export function pack(list: Campaign[], parts: Blob[], digest?: string) {
   const manifest = new Blob([
-    JSON.stringify({ format: "DungeonDesk", version: 9, list, digest }),
+    JSON.stringify({
+      format: "DungeonDesk",
+      version: list.some((c) => c.markers || c.entries.some((e) => e.routes))
+        ? 10
+        : 9,
+      list,
+      digest,
+    }),
   ]);
   if (manifest.size > 16777216)
     throw Error(
@@ -307,7 +315,7 @@ export async function inspect(data: Blob) {
   const m = JSON.parse(await data.slice(8, len + 8).text());
   if (
     m.format !== "DungeonDesk" ||
-    ![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(m.version) ||
+    ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(m.version) ||
     !Array.isArray(m.list) ||
     !m.list.length ||
     m.list.length > 500
@@ -405,6 +413,7 @@ export async function restore(
   await db.transaction("rw", db.campaigns, db.files, db.staged, async () => {
     if (token) await discard(token);
     for (const r of rows) {
+      initMarkers(r.c);
       await db.campaigns.add(r.c);
       await db.files.bulkAdd(r.files);
     }

@@ -1,3 +1,5 @@
+import { initMarkers, modules, assigned, catalog } from "./markers";
+import { Modules, MarkerTools, Chips } from "./MarkerPanel";
 import {
   detach,
   logNote,
@@ -261,6 +263,7 @@ async function switchTo(next: Campaign) {
   clearThumbnails();
   if (smallMemory) clearSamples();
   c = next;
+  initMarkers(c);
   mix = new Mixer(c, () => redraw(), fail);
   localStorage.setItem("current", c.id);
   history = new BattleHistory();
@@ -394,7 +397,10 @@ function remove(e: Entry) {
     c.relations = c.relations.filter(
       (r) => !ids.has(r.from) && (!r.to || !ids.has(r.to)),
     );
-  for (const r of c.entries) r.links = r.links.filter((k) => !ids.has(k));
+  for (const r of c.entries) {
+    r.links = r.links.filter((k) => !ids.has(k));
+    if (r.routes) r.routes = r.routes.filter((x) => !ids.has(x.to));
+  }
   for (const f of c.files) {
     if (ids.has(f.session)) f.session = "";
     for (const pin of f.view?.pins || []) if (ids.has(pin.link)) pin.link = "";
@@ -430,7 +436,8 @@ function Editor({ e }: { e: Entry }) {
         <Del run={() => remove(e)} />
       </div>
       {field("Название", e.name, (v) => (e.name = v))}
-      {(card || note) && (
+      {card && <MarkerTools c={c} e={e} save={save} />}
+      {note && (
         <label>
           Тип
           <input
@@ -481,24 +488,39 @@ function Editor({ e }: { e: Entry }) {
           (v) => (e.nextStep = v),
           true,
         )}
-      {card && ["Существо", "Персонаж", "NPC"].includes(e.type) && (
-        <>
-          <CreatureEditor entry={e} save={save} />
-          {e.sheet || /D&D|5[eе]/i.test(c.system) ? (
-            <SheetPanel key={e.id} entry={e} edit save={save} />
-          ) : (
-            <button
-              onClick={() => {
-                e.sheet = {};
-                save();
-              }}
-            >
-              Добавить лист D&D 5e
-            </button>
-          )}
-        </>
+      {card && (
+        <Modules
+          c={c}
+          e={e}
+          save={save}
+          visit={visit}
+          edit
+          combat={
+            <>
+              <CreatureEditor entry={e} save={save} />
+              {e.sheet || /D&D|5[eе]/i.test(c.system) ? (
+                <SheetPanel key={e.id} entry={e} edit save={save} />
+              ) : (
+                <button
+                  onClick={() => {
+                    e.sheet = {};
+                    save();
+                  }}
+                >
+                  Добавить лист D&D 5e
+                </button>
+              )}
+            </>
+          }
+        />
       )}
-      {card && inputs({ tags: "Теги", fields: "Произвольные поля" })}
+      {card && (
+        <details>
+          <summary>Произвольные поля</summary>
+          {inputs({ fields: "Произвольные поля" })}
+          {e.tags && <small>Исходные теги · {e.tags}</small>}
+        </details>
+      )}
       {scene && (
         <>
           <fieldset class="scene-sound">
@@ -986,6 +1008,16 @@ function journalTools() {
   );
 }
 function Records() {
+  const [chosen, selectMarks] = useState<string[]>([]),
+    [grid, setGrid] = useState(false),
+    [group, setGroup] = useState("");
+  if (page === 1 && c.entries.some((r) => r.kind === "card" && !r.marks))
+    initMarkers(c);
+  const marks = page === 1 ? catalog(c) : [];
+  const groupName = (r: Entry) =>
+    marks.find((m) => m.group === group && assigned(r, m))?.name ??
+    "Без группы";
+
   const [recent, setRecent] = useState("");
   const card = page === 1,
     kind = card ? "card" : "note",
@@ -1021,9 +1053,13 @@ function Records() {
             <Bonds c={c} actor={e.id} />
           </>
         )}
-        <small>
-          {e.type} · {e.tags} {by(e.parent)?.name}
-        </small>
+        {card ? (
+          <Chips rows={marks} e={e} visit={visit} />
+        ) : (
+          <small>
+            {e.type} · {e.tags} {by(e.parent)?.name}
+          </small>
+        )}
         <Media k={e.image} />
         <Markdown text={e.text} />
         <Markdown text={e.fields} />
@@ -1049,53 +1085,62 @@ function Records() {
           </article>
         )}
         {attachments(e)}
-        {card && ["NPC", "Существо", "Персонаж"].includes(e.type) && (
-          <article>
-            <div class="wrap">
-              <b>
-                HP {e.sheet?.hp ?? e.stats?.max ?? 10} / {e.stats?.max ?? 10}
-                {e.sheet?.temp ? " +" + e.sheet.temp : ""} · КД{" "}
-                {e.stats?.ac ?? 12} · Инициатива {e.stats?.init ?? 10}
-              </b>
-              <button
-                onClick={() => {
-                  battle((b) => summon(b, e));
-                  showCombat(true);
-                  redraw();
-                }}
-              >
-                Добавить в бой
-              </button>
-            </div>
-            <Markdown text={e.stats?.actions || ""} />
-            {mode !== 0 && (e.sheet || /D&D|5[eе]/i.test(c.system)) && (
-              <button
-                onClick={() => {
-                  mode = 0;
-                  redraw();
-                }}
-              >
-                {mode > 0 ? "Преимущество" : "Помеха"} · выключить для d20
-              </button>
-            )}
-            {(e.sheet || /D&D|5[eе]/i.test(c.system)) && (
-              <SheetPanel
-                key={e.id}
-                entry={e}
-                save={save}
-                onRoll={(formula, name) =>
-                  setRecent(
-                    dice(
-                      formula,
-                      e.name.slice(0, 100) + " · " + name.slice(0, 100),
-                      !name.startsWith("Урон · "),
-                    ),
-                  )
-                }
-                recent={recent === c.rolls[0] ? recent : ""}
-              />
-            )}
-          </article>
+        {card && (
+          <Modules
+            c={c}
+            e={e}
+            save={save}
+            visit={visit}
+            combat={
+              <article>
+                <div class="wrap">
+                  <b>
+                    HP {e.sheet?.hp ?? e.stats?.max ?? 10} /{" "}
+                    {e.stats?.max ?? 10}
+                    {e.sheet?.temp ? " +" + e.sheet.temp : ""} · КД{" "}
+                    {e.stats?.ac ?? 12} · Инициатива {e.stats?.init ?? 10}
+                  </b>
+                  <button
+                    onClick={() => {
+                      battle((b) => summon(b, e));
+                      showCombat(true);
+                      redraw();
+                    }}
+                  >
+                    Добавить в бой
+                  </button>
+                </div>
+                <Markdown text={e.stats?.actions || ""} />
+                {mode !== 0 && (e.sheet || /D&D|5[eе]/i.test(c.system)) && (
+                  <button
+                    onClick={() => {
+                      mode = 0;
+                      redraw();
+                    }}
+                  >
+                    {mode > 0 ? "Преимущество" : "Помеха"} · выключить для d20
+                  </button>
+                )}
+                {(e.sheet || /D&D|5[eе]/i.test(c.system)) && (
+                  <SheetPanel
+                    key={e.id}
+                    entry={e}
+                    save={save}
+                    onRoll={(formula, name) =>
+                      setRecent(
+                        dice(
+                          formula,
+                          e.name.slice(0, 100) + " · " + name.slice(0, 100),
+                          !name.startsWith("Урон · "),
+                        ),
+                      )
+                    }
+                    recent={recent === c.rolls[0] ? recent : ""}
+                  />
+                )}
+              </article>
+            }
+          />
         )}
         {links(e)}
       </>
@@ -1186,29 +1231,81 @@ function Records() {
         </div>
       )}
       <SearchBox />
+      {card && (
+        <>
+          <MarkerTools
+            c={c}
+            save={save}
+            selected={chosen}
+            filter={selectMarks}
+          />
+          <div class="wrap">
+            <button onClick={() => setGrid(!grid)}>
+              {grid ? "Список" : "Сетка"}
+            </button>
+            <label class="row">
+              Группировка
+              <select
+                value={group}
+                onChange={(ev) => setGroup(ev.currentTarget.value)}
+              >
+                <option value="">Нет</option>
+                {[...new Set(marks.map((m) => m.group))].map((g) => (
+                  <option>{g}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </>
+      )}
       {pick(
         "Тип",
         filter,
         [
           ["", "Все"],
-          ...Array.from(
-            new Set([...(card ? ru.card : []), ...rows.map((r) => r.type)]),
-          ).map((t) => [t, t]),
+          ...(card
+            ? marks
+                .filter((m) => m.group === "Тип")
+                .map((m) => [m.legacy ?? m.name, m.name])
+            : [...new Set(rows.map((r) => r.type))].map((t) => [t, t])),
         ],
         (v) => (filter = v),
       )}
       <Paged
-        key={query + filter}
+        key={query + filter + chosen.join() + group}
+        grid={card && grid}
+        group={card && group ? groupName : undefined}
         rows={rows
           .slice()
           .reverse()
           .filter(
             (r) =>
-              (!filter || r.type === filter) &&
+              (!filter ||
+                (card
+                  ? marks.some(
+                      (m) =>
+                        m.group === "Тип" &&
+                        (m.legacy ?? m.name) === filter &&
+                        assigned(r, m),
+                    )
+                  : r.type === filter)) &&
+              (!card ||
+                chosen.every((id) =>
+                  marks.some((m) => m.id === id && assigned(r, m)),
+                )) &&
               matches(
                 r.name,
                 r.text,
-                r.tags,
+                card
+                  ? query
+                    ? marks
+                        .filter((m) => assigned(r, m))
+                        .map((m) => m.name)
+                        .join(" ") +
+                      " " +
+                      Object.values(r.extra ?? {}).join(" ")
+                    : ""
+                  : r.tags,
                 r.fields,
                 r.type,
                 r.stats?.actions || "",
@@ -1231,11 +1328,11 @@ function Records() {
             {r.image && <Illustration c={c} k={r.image} thumb />}
             <b>{r.name}</b>
             <small>
-              {r.type} {tracks(r) ? (r.phase ?? "В работе") : ""}{" "}
-              {r.sheet?.profession}{" "}
+              {card ? <Chips rows={marks} e={r} /> : r.type}{" "}
+              {tracks(r) ? (r.phase ?? "В работе") : ""} {r.sheet?.profession}{" "}
               {r.sheet?.level ? "ур. " + r.sheet.level : ""}{" "}
               {r.sheet?.cr ? "CR " + r.sheet.cr : ""} ·{" "}
-              {card ? r.tags : new Date(r.date).toLocaleString("ru")}
+              {card ? "" : new Date(r.date).toLocaleString("ru")}
             </small>
             <ChevronRight />
           </button>
@@ -1684,11 +1781,7 @@ function BattleTools() {
       ))}
       <h3>Добавить из энциклопедии</h3>
       {c.entries
-        .filter(
-          (e) =>
-            e.kind === "card" &&
-            ["NPC", "Существо", "Персонаж"].includes(e.type),
-        )
+        .filter((e) => e.kind === "card" && modules(c, e).includes("Боевой"))
         .map((e) => (
           <button
             onClick={() => {

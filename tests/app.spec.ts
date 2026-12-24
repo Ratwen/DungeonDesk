@@ -1787,8 +1787,10 @@ test("improv: offline name, editable NPC, previous draft, save and return", asyn
   await saved(p);
   await expect(p.locator("aside")).toContainText("Увести патруль от ворот");
   await click(p, "Сун Вэй");
-  await click(p, "Отыгрыш");
-  await expect(p.locator(".sheet")).toContainText("Увести патруль от ворот");
+  await expect(
+    p.locator(".mark-text").filter({ hasText: "Мотивация" }),
+  ).toContainText("Увести патруль от ворот");
+  await expect(p.locator(".sheet")).toHaveCount(0);
   await click(p, "Вернуться к сцене");
   await expect(p.locator("h1")).toHaveText("У Нефритовых ворот");
 });
@@ -2311,11 +2313,9 @@ test("type filters align with the search row across desktop and tablet widths", 
     await click(p, section);
     for (const width of [2560, 1280, 800, 360]) {
       await p.setViewportSize({ width, height: 820 });
-      const row = p
-        .locator("main > .row")
-        .filter({
-          has: p.getByPlaceholder("Поиск по названию, тегам и тексту"),
-        });
+      const row = p.locator("main > .row").filter({
+        has: p.getByPlaceholder("Поиск по названию, тегам и тексту"),
+      });
       const field = p.locator("main > label select").first();
       await expect(field).toBeVisible();
       const a = (await row.boundingBox())!,
@@ -2325,4 +2325,37 @@ test("type filters align with the search row across desktop and tablet widths", 
       expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
     }
   }
+});
+
+test("marker roles hide and recover stats, custom groups persist and combine", async ({
+  page: p,
+}) => {
+  await click(p, "Энциклопедия");
+  promptNext(p, "Гончар");
+  await click(p, "Создать");
+  await expect(button(p, "Добавить в бой")).toHaveCount(0);
+  await click(p, "Изменить");
+  await click(p, "Назначить Боевой");
+  await p.getByLabel("Максимум HP").fill("32");
+  await click(p, "Назначить Торговец");
+  await p.getByLabel("Ассортимент", { exact: true }).fill("Амфора");
+  await click(p, "Назначить Боевой");
+  await expect(p.getByLabel("Максимум HP")).toHaveCount(0);
+  await click(p, "Назначить Боевой");
+  await expect(p.getByLabel("Максимум HP")).toHaveValue("32");
+  await click(p, "Новый маркер");
+  await p.getByLabel("Имя маркера").fill("Свидетель");
+  await p.getByLabel("Группа", { exact: true }).fill("Суд");
+  await click(p, "Сохранить маркер");
+  await click(p, "Закрыть");
+  await saved(p);
+  await p.reload();
+  await click(p, "Энциклопедия");
+  await p.locator(".marker-tools summary").first().click();
+  await click(p, "Фильтр Боевой");
+  await click(p, "Фильтр Свидетель");
+  await expect(p.locator(".record")).toHaveCount(1);
+  await p.locator(".record").click();
+  await p.locator("summary").filter({ hasText: "Торговец" }).first().click();
+  await expect(p.getByText("Амфора", { exact: false })).toBeVisible();
 });

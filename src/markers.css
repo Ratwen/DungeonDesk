@@ -1,0 +1,62 @@
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-block: 6px;
+  overflow-wrap: anywhere;
+}
+.marks > span,
+.marks > button {
+  border: 1px solid;
+  border-radius: 12px;
+  padding: 3px 9px;
+  white-space: normal;
+  max-width: 100%;
+}
+.marks > button[aria-pressed="true"] {
+  background: #68433c;
+  color: white;
+}
+.marks > span {
+  font-size: 0.87em;
+}
+.marker-tools {
+  background: #202125;
+  padding: 10px;
+  border-radius: 10px;
+}
+.marker-tools summary,
+main details summary {
+  cursor: pointer;
+  padding: 7px;
+}
+.marker-tools input[type="search"] {
+  flex: 1;
+  min-width: 135px;
+}
+.mark-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mark-text b {
+  display: block;
+  color: var(--gold);
+}
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+}
+.card-grid .record {
+  margin: 0;
+  flex-direction: column;
+  align-items: start;
+}
+.card-grid .record img {
+  max-height: 140px;
+  object-fit: contain;
+}
+main > .record small {
+  min-width: 0;
+}

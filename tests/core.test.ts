@@ -769,3 +769,44 @@ test("USB write failure cannot advance the previous checkpoint", async () => {
   await expect(publish(dir, c, first, fail)).rejects.toThrow("removed");
   expect((await readDisk(dir)).current?.digest).toBe(first.digest);
 });
+
+import {
+  initMarkers,
+  modules,
+  catalog,
+  assigned,
+  toggle,
+  drop,
+} from "../src/markers";
+test("migration keeps legacy tags, IDs and linked media references across marker edits", async () => {
+  const c = demo(),
+    npc = c.entries.find((e) => e.type === "NPC")!,
+    place = c.entries.find((e) => e.type === "Локация")!;
+  const tags = npc.tags,
+    links = npc.links.slice(),
+    stats = npc.stats;
+  initMarkers(c);
+  const once = JSON.stringify(c);
+  initMarkers(c);
+  expect(JSON.stringify(c)).toBe(once);
+  expect(npc.tags).toBe(tags);
+  expect(npc.links).toEqual(links);
+  place.name = "Новый город";
+  expect(
+    catalog(c).some((m) => assigned(npc, m) && m.name === place.name),
+  ).toBe(true);
+  const combat = c.markers!.find((m) => m.name === "Боевой")!;
+  toggle(c, npc, combat);
+  expect(modules(c, npc)).not.toContain("Боевой");
+  toggle(c, npc, combat);
+  expect(npc.stats).toEqual(stats);
+  const another = { ...combat, id: "second", group: "Автор", name: "Гвардеец" };
+  c.markers!.push(another);
+  toggle(c, npc, another);
+  expect(modules(c, npc).filter((b) => b === "Боевой")).toHaveLength(1);
+  drop(c, combat);
+  expect(modules(c, npc)).toContain("Боевой");
+  const copy = (await inspect(await seal([c], [])))[0].c;
+  expect(copy.markers).toEqual(c.markers);
+  expect(copy.entries.find((x) => x.id === npc.id)?.marks).toEqual(npc.marks);
+});

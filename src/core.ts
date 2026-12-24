@@ -34,7 +34,30 @@ const outcome = z.object({
   event: key.optional(),
 });
 export type Outcome = z.infer<typeof outcome>;
+export const blocks = [
+  "Сюжетный",
+  "Торговец",
+  "Квестодатель",
+  "Локация",
+  "Фракция",
+  "Боевой",
+] as const;
+const block = z.enum(blocks);
+export type Block = z.infer<typeof block>;
+const marker = z.object({
+  id: key,
+  name: str.min(1),
+  group: str.min(1),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  icon: z.string().max(20),
+  blocks: z.array(block),
+  legacy: str.optional(),
+});
+export type Marker = z.infer<typeof marker>;
 const entry = z.object({
+  marks: z.array(key).optional(),
+  extra: z.record(str).optional(),
+  routes: z.array(z.object({ to: key, when: str })).optional(),
   deadline: tick.optional(),
   worldDate: z.string().max(200).optional(),
   outcomes: z.array(outcome).max(40).optional(),
@@ -313,6 +336,8 @@ export const tableSchema = z.object({
 });
 export type RollTable = z.infer<typeof tableSchema>;
 export const schema = z.object({
+  markers: z.array(marker).optional(),
+  order: z.array(block).optional(),
   relations: z.array(relation).max(5000).optional(),
   sources: z
     .record(
