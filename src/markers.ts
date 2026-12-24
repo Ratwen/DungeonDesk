@@ -77,6 +77,21 @@ export function initMarkers(c: Campaign) {
     for (const t of ["Жив", "Погиб", "Пропал", "Неизвестен"])
       ensure("Статус", t);
   }
+  const sites = new Map<string, Entry | null>();
+  for (const x of c.entries)
+    if (
+      x.kind === "card" &&
+      [
+        "Фракция",
+        "Клан",
+        "Организация",
+        "Локация",
+        "Регион",
+        "Город",
+        "Государство",
+      ].includes(x.type)
+    )
+      sites.set(x.name, sites.has(x.name) ? null : x);
   const factions = c.entries.filter(
     (e) =>
       e.kind === "card" && ["Фракция", "Клан", "Организация"].includes(e.type),
@@ -106,6 +121,11 @@ export function initMarkers(c: Campaign) {
       .split(/[,;\n]/)
       .map((s) => s.trim())
       .filter(Boolean)) {
+      const site = sites.get(t);
+      if (site && site !== e) {
+        if (!e.links.includes(site.id)) e.links.push(site.id);
+        continue;
+      }
       const role = names.get("Роль\n" + t) ?? names.get("Статус\n" + t);
       ids.push(role?.id ?? ensure("Теги", t));
     }

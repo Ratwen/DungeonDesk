@@ -245,6 +245,16 @@ test("map import and persistent pins", async ({ page: p }) => {
   await click(p, "Метка");
   await p.locator(".atlas").click();
   await p.getByLabel("Название метки", { exact: true }).fill("Башня");
+  await p
+    .locator("select")
+    .filter({ has: p.locator("option", { hasText: "Без связи" }) })
+    .selectOption({ label: "Мэй Лин" });
+  const marker = p.getByLabel("Маркер карточки");
+  await marker.selectOption({ label: "✦ Боевой · Роль" });
+  await expect(p.getByText("1. Башня")).toBeVisible();
+  await marker.selectOption({ label: "✦ Торговец · Роль" });
+  await expect(p.getByText("1. Башня")).toHaveCount(0);
+  await marker.selectOption("");
   await saved(p);
   await p.reload();
   await click(p, "Карты");
@@ -2067,7 +2077,7 @@ test("relationship diagram navigates both ways, filters and edits on a narrow sc
   await d.getByLabel("Причина или обязательство").fill("Одна услуга");
   await click(p, "Сохранить связь");
   await d.getByRole("button", { name: "Схема связей", exact: true }).click();
-  await expect(d.locator(".web path[vector-effect]")).toHaveCount(1);
+  await expect(d.locator(".web path[vector-effect]")).toHaveCount(2);
   await d
     .getByRole("button", { name: "В центр · Группа игроков" })
     .press("Enter");
@@ -2089,7 +2099,7 @@ test("relationship diagram navigates both ways, filters and edits on a narrow sc
     .selectOption("Союз");
   await click(p, "Обновить связь");
   await d.getByRole("button", { name: "Схема связей", exact: true }).click();
-  await expect(d.locator(".branch")).toContainText("Союз");
+  await expect(d.locator(".branch").filter({ hasText: "Союз" })).toHaveCount(1);
   await click(p, "Открыть карточку");
   await expect(p.getByRole("heading", { name: "Мэй Лин" })).toBeVisible();
 });
@@ -2358,4 +2368,43 @@ test("marker roles hide and recover stats, custom groups persist and combine", a
   await p.locator(".record").click();
   await p.locator("summary").filter({ hasText: "Торговец" }).first().click();
   await expect(p.getByText("Амфора", { exact: false })).toBeVisible();
+});
+
+test("scene glance keeps scroll and checklist on a touch tablet", async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 800, height: 720 },
+  });
+  try {
+    const p = await ctx.newPage();
+    await p.goto("http://127.0.0.1:4217/");
+    const task = p.getByLabel("Познакомить отряд с Мэй Лин");
+    await task.tap();
+    const scroll = () => p.locator("main").evaluate((el) => el.scrollTop);
+    const before = await scroll();
+    await button(p, "Мэй Лин").tap();
+    const dialog = p.getByRole("dialog");
+    await expect(dialog.getByText(/Найти брата/).first()).toBeVisible();
+    await dialog.getByText("Боевые данные").tap();
+    await expect(button(p, "Добавить в бой")).toBeVisible();
+    await button(p, "Закрыть").tap();
+    await expect(task).toBeChecked();
+    expect(await scroll()).toBe(before);
+  } finally {
+    await ctx.close();
+  }
+});
+test("campaign graph persists an alternative route and navigates to the scene", async ({
+  page: p,
+}) => {
+  await click(p, "Граф кампании");
+  await p.getByLabel("Альтернативный путь").selectOption({ index: 1 });
+  await p.getByLabel("Если", { exact: true }).fill("Тайный ход");
+  await click(p, "Добавить переход");
+  await saved(p);
+  await p.reload();
+  await p.getByRole("button", { name: /↳ Рынок фонарей/ }).click();
+  await expect(p.locator("h1")).toHaveText("Рынок фонарей");
 });

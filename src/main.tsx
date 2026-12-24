@@ -1,3 +1,4 @@
+import { Routes } from "./Routes";
 import { initMarkers, modules, assigned, catalog } from "./markers";
 import { Modules, MarkerTools, Chips } from "./MarkerPanel";
 import {
@@ -694,13 +695,35 @@ function Editor({ e }: { e: Entry }) {
 function attachments(e: Entry) {
   return (
     <div class="wrap">
-      {Array.from(new Set([e.image, ...(e.gallery || [])].filter(Boolean)))
+      {Array.from(
+        new Set(
+          [
+            e.image,
+            ...(e.gallery || []),
+            ...c.files
+              .filter((f) =>
+                f.view?.pins.some(
+                  (p) =>
+                    !p.hidden &&
+                    p.link &&
+                    (p.link === e.id || e.links.includes(p.link)),
+                ),
+              )
+              .map((f) => f.id),
+          ].filter(Boolean),
+        ),
+      )
         .map((k) => c.files.find((f) => f.id === k))
         .map(
           (f) =>
             f && (
               <button
                 onClick={() => {
+                  if (page === 0 && c.live) {
+                    peekKey = f.id;
+                    openModal("Материал сцены");
+                    return;
+                  }
                   go(3);
                   returnTo = e.id;
                   fileId = f.id;
@@ -776,6 +799,9 @@ function Scenario() {
         <button onClick={() => openModal("План сессии")}>
           <ClipboardList />
           План сессии
+        </button>
+        <button onClick={() => openModal("Граф кампании")}>
+          Граф кампании
         </button>
         <CalendarButton c={c} open={() => openModal("Календарь")} />
         <span class="space" />
@@ -862,6 +888,58 @@ function Scenario() {
             </article>
           )}
           <Markdown text={e.text} />
+          {e.tasks.length > 0 && (
+            <article>
+              <h3>
+                <ClipboardList />
+                События сцены
+                <span class="space" />
+                <small>
+                  {e.tasks.filter((t) => t.done).length} / {e.tasks.length}
+                </small>
+              </h3>
+              {e.tasks.map((t) => (
+                <label class={"task " + (t.done ? "done" : "")}>
+                  <input
+                    type="checkbox"
+                    checked={t.done}
+                    onChange={() => {
+                      t.done = !t.done;
+                      save();
+                    }}
+                  />
+                  {t.text}
+                </label>
+              ))}
+            </article>
+          )}
+          {e.secret && (
+            <details class="secret">
+              <summary>
+                <Lock />
+                Заметки мастера
+              </summary>
+              <Markdown text={e.secret} />
+            </details>
+          )}
+          {[
+            [e.start, "Начало"],
+            [e.end, "Завершение"],
+            [
+              e.kind !== "scene" || !right || combatId === c.id ? e.checks : "",
+              "Проверки",
+            ],
+            [e.branches, "Развилки"],
+            [e.reward, "Награды"],
+          ].map(
+            ([v, t]) =>
+              v && (
+                <article>
+                  <h3>{t}</h3>
+                  <Markdown text={v} />
+                </article>
+              ),
+          )}
           {e.image && <Media k={e.image} />}
           {attachments(e)}
           <div class="wrap">
@@ -916,55 +994,6 @@ function Scenario() {
             )}
           </div>
 
-          {e.tasks.length > 0 && (
-            <article>
-              <h3>
-                <ClipboardList />
-                События сцены
-                <span class="space" />
-                <small>
-                  {e.tasks.filter((t) => t.done).length} / {e.tasks.length}
-                </small>
-              </h3>
-              {e.tasks.map((t) => (
-                <label class={"task " + (t.done ? "done" : "")}>
-                  <input
-                    type="checkbox"
-                    checked={t.done}
-                    onChange={() => {
-                      t.done = !t.done;
-                      save();
-                    }}
-                  />
-                  {t.text}
-                </label>
-              ))}
-            </article>
-          )}
-          {e.secret && (
-            <details class="secret">
-              <summary>
-                <Lock />
-                Заметки мастера
-              </summary>
-              <Markdown text={e.secret} />
-            </details>
-          )}
-          {[
-            [e.start, "Начало"],
-            [e.end, "Завершение"],
-            [e.kind !== "scene" ? e.checks : "", "Проверки"],
-            [e.branches, "Развилки"],
-            [e.reward, "Награды"],
-          ].map(
-            ([v, t]) =>
-              v && (
-                <article>
-                  <h3>{t}</h3>
-                  <Markdown text={v} />
-                </article>
-              ),
-          )}
           {e.kind === "scene" ? (
             <>
               {(!right || combatId === c.id) && hand(e)}
@@ -981,6 +1010,14 @@ function Scenario() {
                   <Check />
                   {e.doneAt ? "Сцена пройдена" : "Отметить пройденной"}
                 </button>
+                {e.routes?.map(
+                  (r) =>
+                    by(r.to) && (
+                      <button onClick={() => visit(r.to)}>
+                        ↳ {by(r.to)?.name} {r.when && " · " + r.when}
+                      </button>
+                    ),
+                )}
                 {scenes[i + 1] && (
                   <button onClick={() => visit(scenes[i + 1].id)}>
                     Дальше · {scenes[i + 1].name}
@@ -1007,6 +1044,116 @@ function journalTools() {
     </div>
   );
 }
+
+function CardCombat({ e }: { e: Entry }) {
+  const [recent, setRecent] = useState("");
+  return (
+    <article>
+      <div class="wrap">
+        <b>
+          HP {e.sheet?.hp ?? e.stats?.max ?? 10} / {e.stats?.max ?? 10}
+          {e.sheet?.temp ? " +" + e.sheet.temp : ""} · КД {e.stats?.ac ?? 12} ·
+          Инициатива {e.stats?.init ?? 10}
+        </b>
+        <button
+          onClick={() => {
+            battle((b) => summon(b, e));
+            showCombat(true);
+            redraw();
+          }}
+        >
+          Добавить в бой
+        </button>
+      </div>
+      <Markdown text={e.stats?.actions || ""} />
+      {mode !== 0 && (e.sheet || /D&D|5[eе]/i.test(c.system)) && (
+        <button
+          onClick={() => {
+            mode = 0;
+            redraw();
+          }}
+        >
+          {mode > 0 ? "Преимущество" : "Помеха"} · выключить для d20
+        </button>
+      )}
+      {(e.sheet || /D&D|5[eе]/i.test(c.system)) && (
+        <SheetPanel
+          key={e.id}
+          entry={e}
+          save={save}
+          onRoll={(formula, name) =>
+            setRecent(
+              dice(
+                formula,
+                e.name.slice(0, 100) + " · " + name.slice(0, 100),
+                !name.startsWith("Урон · "),
+              ),
+            )
+          }
+          recent={recent === c.rolls[0] ? recent : ""}
+        />
+      )}
+    </article>
+  );
+}
+let peekKey = "";
+function glance(k: string) {
+  const e = by(k);
+  if (e?.kind !== "card") return visit(k);
+  if (!e.marks) initMarkers(c);
+  peekKey = k;
+  openModal("В сцене");
+}
+function Glance() {
+  const e = by(peekKey);
+  if (!e) return null;
+  return (
+    <>
+      <h3>{e.name}</h3>
+      <Chips rows={catalog(c)} e={e} visit={glance} />
+      <Modules
+        e={e}
+        c={c}
+        save={save}
+        compact
+        visit={glance}
+        combat={<CardCombat e={e} />}
+      />
+      <Bonds c={c} actor={e.id} compact />
+      <Markdown text={e.text} />
+      <Markdown text={e.fields} />
+      {e.secret && (
+        <details>
+          <summary>Для мастера</summary>
+          <Markdown text={e.secret} />
+        </details>
+      )}
+      {attachments(e)}
+      <Media k={e.image} />
+      <div class="wrap">
+        <button onClick={() => openModal()}>Вернуться к сцене</button>
+        <button onClick={() => visit(e.id)}>Открыть полностью</button>
+      </div>
+    </>
+  );
+}
+function SceneMaterial() {
+  const f = c.files.find((x) => x.id === peekKey);
+  const scene = by(c.active);
+  return (
+    f && (
+      <>
+        <h3>{f.name}</h3>
+        <Suspense fallback="Загрузка…">
+          <Atlas key={f.id} c={c} f={f} save={save} visit={glance} />
+        </Suspense>
+        <button onClick={() => openModal()}>
+          {scene?.name || "Вернуться к сцене"}
+        </button>
+      </>
+    )
+  );
+}
 function Records() {
   const [chosen, selectMarks] = useState<string[]>([]),
     [grid, setGrid] = useState(false),
@@ -1018,7 +1165,6 @@ function Records() {
     marks.find((m) => m.group === group && assigned(r, m))?.name ??
     "Без группы";
 
-  const [recent, setRecent] = useState("");
   const card = page === 1,
     kind = card ? "card" : "note",
     e = by(selected),
@@ -1091,55 +1237,7 @@ function Records() {
             e={e}
             save={save}
             visit={visit}
-            combat={
-              <article>
-                <div class="wrap">
-                  <b>
-                    HP {e.sheet?.hp ?? e.stats?.max ?? 10} /{" "}
-                    {e.stats?.max ?? 10}
-                    {e.sheet?.temp ? " +" + e.sheet.temp : ""} · КД{" "}
-                    {e.stats?.ac ?? 12} · Инициатива {e.stats?.init ?? 10}
-                  </b>
-                  <button
-                    onClick={() => {
-                      battle((b) => summon(b, e));
-                      showCombat(true);
-                      redraw();
-                    }}
-                  >
-                    Добавить в бой
-                  </button>
-                </div>
-                <Markdown text={e.stats?.actions || ""} />
-                {mode !== 0 && (e.sheet || /D&D|5[eе]/i.test(c.system)) && (
-                  <button
-                    onClick={() => {
-                      mode = 0;
-                      redraw();
-                    }}
-                  >
-                    {mode > 0 ? "Преимущество" : "Помеха"} · выключить для d20
-                  </button>
-                )}
-                {(e.sheet || /D&D|5[eе]/i.test(c.system)) && (
-                  <SheetPanel
-                    key={e.id}
-                    entry={e}
-                    save={save}
-                    onRoll={(formula, name) =>
-                      setRecent(
-                        dice(
-                          formula,
-                          e.name.slice(0, 100) + " · " + name.slice(0, 100),
-                          !name.startsWith("Урон · "),
-                        ),
-                      )
-                    }
-                    recent={recent === c.rolls[0] ? recent : ""}
-                  />
-                )}
-              </article>
-            }
+            combat={<CardCombat e={e} />}
           />
         )}
         {links(e)}
@@ -1221,7 +1319,7 @@ function Records() {
         </div>
       )}
       {card && (
-        <div class="wrap">
+        <div class="wrap combat-tools">
           <button onClick={() => openModal("Конструктор столкновений")}>
             Собрать столкновение
           </button>
@@ -1233,28 +1331,30 @@ function Records() {
       <SearchBox />
       {card && (
         <>
-          <MarkerTools
-            c={c}
-            save={save}
-            selected={chosen}
-            filter={selectMarks}
-          />
-          <div class="wrap">
-            <button onClick={() => setGrid(!grid)}>
-              {grid ? "Список" : "Сетка"}
-            </button>
-            <label class="row">
-              Группировка
-              <select
-                value={group}
-                onChange={(ev) => setGroup(ev.currentTarget.value)}
-              >
-                <option value="">Нет</option>
-                {[...new Set(marks.map((m) => m.group))].map((g) => (
-                  <option>{g}</option>
-                ))}
-              </select>
-            </label>
+          <div class="mark-bar">
+            <MarkerTools
+              c={c}
+              save={save}
+              selected={chosen}
+              filter={selectMarks}
+            />
+            <div class="wrap">
+              <button onClick={() => setGrid(!grid)}>
+                {grid ? "Список" : "Сетка"}
+              </button>
+              <label class="row">
+                Группировка
+                <select
+                  value={group}
+                  onChange={(ev) => setGroup(ev.currentTarget.value)}
+                >
+                  <option value="">Нет</option>
+                  {[...new Set(marks.map((m) => m.group))].map((g) => (
+                    <option>{g}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </div>
         </>
       )}
@@ -1329,9 +1429,16 @@ function Records() {
             <b>{r.name}</b>
             <small>
               {card ? <Chips rows={marks} e={r} /> : r.type}{" "}
-              {tracks(r) ? (r.phase ?? "В работе") : ""} {r.sheet?.profession}{" "}
-              {r.sheet?.level ? "ур. " + r.sheet.level : ""}{" "}
-              {r.sheet?.cr ? "CR " + r.sheet.cr : ""} ·{" "}
+              {tracks(r) ? (r.phase ?? "В работе") : ""}{" "}
+              {r.sheet &&
+                modules(c, r).includes("Боевой") &&
+                [
+                  r.sheet.profession,
+                  r.sheet.level ? "ур. " + r.sheet.level : "",
+                  r.sheet.cr ? "CR " + r.sheet.cr : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               {card ? "" : new Date(r.date).toLocaleString("ru")}
             </small>
             <ChevronRight />
@@ -1536,7 +1643,7 @@ function hand(scene: Entry) {
       c={c}
       scene={scene}
       save={save}
-      visit={visit}
+      visit={glance}
       open={openModal}
     />
   );
@@ -2832,7 +2939,13 @@ function Dialog() {
         class={
           modal === "Саундпад"
             ? "pad-dialog"
-            : ["План сессии", "Схема связей", "Отношения"].includes(modal)
+            : [
+                  "Материал сцены",
+                  "Граф кампании",
+                  "План сессии",
+                  "Схема связей",
+                  "Отношения",
+                ].includes(modal)
               ? "prep-dialog"
               : modal === "Календарь"
                 ? "calendar-dialog"
@@ -2854,7 +2967,13 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {modal === "План сессии" ? (
+        {modal === "Граф кампании" ? (
+          <Routes c={c} save={save} visit={visit} />
+        ) : modal === "В сцене" ? (
+          <Glance key={peekKey} />
+        ) : modal === "Материал сцены" ? (
+          <SceneMaterial />
+        ) : modal === "План сессии" ? (
           <Prep c={c} save={save} visit={visit} open={openModal} />
         ) : modal === "Отношения" || modal === "Схема связей" ? (
           <Relations
@@ -3181,7 +3300,17 @@ function App() {
         </main>
         {right && (
           <aside>
-            {combatId !== c.id && live && hand(live)}
+            {combatId !== c.id && live && (
+              <>
+                {live.checks && (
+                  <div class="check-panel">
+                    <b>Проверки</b>
+                    <Markdown text={live.checks} />
+                  </div>
+                )}
+                {hand(live)}
+              </>
+            )}
             <button
               class="battle-switch"
               aria-pressed={combatId === c.id}

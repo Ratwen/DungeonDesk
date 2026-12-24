@@ -1,6 +1,6 @@
 import type { Campaign, Relation } from "./core";
 // The empty id represents the player party. Real entry ids are nonempty.
-export function network(c: Campaign) {
+export function network(c: Campaign, references = false) {
   const cards = c.entries.filter((e) => e.kind === "card");
   const actors = new Map(
     cards.map((e) => [e.id, { name: e.name, type: e.type }]),
@@ -23,6 +23,27 @@ export function network(c: Campaign) {
     connect(r.from, to, r);
     connect(to, r.from, r);
   }
+  if (references) {
+    for (const card of cards)
+      for (const to of card.links) {
+        if (
+          !actors.has(to) ||
+          !to ||
+          to === card.id ||
+          neighbors.get(card.id)?.has(to)
+        )
+          continue;
+        const r: Relation = {
+          id: "@" + card.id + to,
+          from: card.id,
+          to,
+          attitude: "Нейтралитет",
+          note: actors.get(to)!.type,
+        };
+        connect(card.id, to, r);
+        connect(to, card.id, r);
+      }
+  }
   return { actors, neighbors };
 }
 export function branches(
@@ -31,7 +52,10 @@ export function branches(
   filter: string,
 ) {
   return Array.from(graph.neighbors.get(center) ?? []).flatMap(([id, rows]) => {
-    const edges = rows.filter((r) => !filter || r.attitude === filter);
+    const edges = rows.filter(
+      (r) =>
+        !filter || (r.id.startsWith("@") ? "Карточки" : r.attitude) === filter,
+    );
     return edges.length ? [{ id, edges }] : [];
   });
 }

@@ -1,3 +1,5 @@
+import { assigned, catalog } from "./markers";
+import { Chips } from "./MarkerPanel";
 import { useState, useEffect, useRef } from "preact/hooks";
 import { blob, saveFile, safeName } from "./db";
 import type { Asset, Campaign } from "./core";
@@ -15,6 +17,15 @@ export default function Atlas({
   save: () => void;
   visit: (id: string) => void;
 }) {
+  const [marker, chooseMarker] = useState("");
+  const markers = catalog(c),
+    index = new Map(c.entries.map((e) => [e.id, e]));
+  const pass = (key: string) => {
+    if (!marker) return true;
+    const entry = index.get(key),
+      m = markers.find((m) => m.id === marker);
+    return !!entry && !!m && assigned(entry, m);
+  };
   const [text, set] = useState(""),
     [adding, mark] = useState(false),
     [selected, select] = useState(-1);
@@ -289,6 +300,7 @@ export default function Atlas({
                 (p, i) =>
                   !hidePins &&
                   !p.hidden &&
+                  pass(p.link) &&
                   (!category || p.category === category) && (
                     <button
                       style={{
@@ -340,6 +352,21 @@ export default function Atlas({
                 {hidePins ? "Показать метки" : "Скрыть метки"}
               </button>
               <select
+                aria-label="Маркер карточки"
+                value={marker}
+                onChange={(ev) => {
+                  chooseMarker(ev.currentTarget.value);
+                  select(-1);
+                }}
+              >
+                <option value="">Все маркеры</option>
+                {markers.map((m) => (
+                  <option value={m.id}>
+                    {m.icon} {m.name} · {m.group}
+                  </option>
+                ))}
+              </select>
+              <select
                 aria-label="Категория меток"
                 value={category}
                 onChange={(e) => filter(e.currentTarget.value)}
@@ -356,6 +383,7 @@ export default function Atlas({
           <div class="wrap">
             {v.pins.map(
               (p, i) =>
+                pass(p.link) &&
                 (!category || category === p.category) && (
                   <button
                     onClick={() => {
@@ -399,6 +427,9 @@ export default function Atlas({
                     <option value={r.id}>{r.name}</option>
                   ))}
               </select>
+              {index.has(pin.link) && (
+                <Chips rows={markers} e={index.get(pin.link)!} visit={visit} />
+              )}
               {pin.link && (
                 <button onClick={() => visit(pin.link)}>К карточке</button>
               )}

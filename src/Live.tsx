@@ -69,12 +69,7 @@ export function AtHand({ c, scene, visit, save, open }: LiveProps) {
           })}
         </>
       )}
-      {scene.checks && (
-        <div class="check-panel">
-          <b>Проверки</b>
-          <Markdown text={scene.checks} />
-        </div>
-      )}
+
       {tasks.length > 0 && (
         <>
           <h3>

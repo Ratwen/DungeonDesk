@@ -98,7 +98,15 @@ export function MarkerTools({
         >
           Новый маркер
         </button>
-        <button onClick={() => show(!manage)}>Настроить маркеры</button>
+        <button
+          aria-pressed={manage}
+          onClick={() => {
+            set(undefined);
+            show(!manage);
+          }}
+        >
+          {manage ? "К назначению" : "Настроить маркеры"}
+        </button>
         {filter && selected.length > 0 && (
           <button onClick={() => filter([])}>Сбросить маркеры</button>
         )}
@@ -169,8 +177,18 @@ export function MarkerTools({
                 group: draft.group.trim(),
                 icon: draft.icon.trim() || "◆",
               };
-              if (old) Object.assign(old, value);
-              else {
+              if (old) {
+                Object.assign(old, value);
+                if (value.group === "Тип" && !old.legacy)
+                  for (const card of c.entries)
+                    if (
+                      card.marks?.includes(old.id) &&
+                      card.marks.filter((k) =>
+                        own.some((m) => m.id === k && m.group === "Тип"),
+                      ).length === 1
+                    )
+                      card.type = value.name;
+              } else {
                 c.markers!.push(value);
                 if (e) toggle(c, e, value);
               }
@@ -217,53 +235,55 @@ export function MarkerTools({
           </div>
         </>
       )}
-      {[...new Set(rows.map((m) => m.group))].map((group) => {
-        const subset = rows.filter(
-          (m) =>
-            m.group === group &&
-            (!manage || !m.id.startsWith("@")) &&
-            m.name.toLowerCase().includes(search.toLowerCase()),
-        );
-        return (
-          subset.length > 0 && (
-            <div class="marks">
-              <b>{group}</b>
-              {subset.slice(0, 60).map((m) => {
-                const on = e ? assigned(e, m) : selected.includes(m.id);
-                return (
-                  <button
-                    key={m.id}
-                    aria-label={
-                      (manage ? "Изменить " : e ? "Назначить " : "Фильтр ") +
-                      m.name
-                    }
-                    aria-pressed={on}
-                    style={{ borderColor: m.color }}
-                    onClick={() => {
-                      if (manage) set({ ...m });
-                      else if (e) {
-                        toggle(c, e, m);
-                        save();
-                      } else
-                        filter?.(
-                          on
-                            ? selected.filter((k) => k !== m.id)
-                            : [...selected, m.id],
-                        );
-                    }}
-                  >
-                    {on ? "✓ " : m.icon + " "}
-                    {m.name}
-                  </button>
-                );
-              })}
-              {subset.length > 60 && (
-                <small>Уточните поиск · ещё {subset.length - 60}</small>
-              )}
-            </div>
-          )
-        );
-      })}
+      <div class="mark-options">
+        {[...new Set(rows.map((m) => m.group))].map((group) => {
+          const subset = rows.filter(
+            (m) =>
+              m.group === group &&
+              (!manage || !m.id.startsWith("@")) &&
+              m.name.toLowerCase().includes(search.toLowerCase()),
+          );
+          return (
+            subset.length > 0 && (
+              <div class="marks">
+                <b>{group}</b>
+                {subset.slice(0, 60).map((m) => {
+                  const on = e ? assigned(e, m) : selected.includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      aria-label={
+                        (manage ? "Изменить " : e ? "Назначить " : "Фильтр ") +
+                        m.name
+                      }
+                      aria-pressed={on}
+                      style={{ borderColor: m.color }}
+                      onClick={() => {
+                        if (manage) set({ ...m });
+                        else if (e) {
+                          toggle(c, e, m);
+                          save();
+                        } else
+                          filter?.(
+                            on
+                              ? selected.filter((k) => k !== m.id)
+                              : [...selected, m.id],
+                          );
+                      }}
+                    >
+                      {on ? "✓ " : m.icon + " "}
+                      {m.name}
+                    </button>
+                  );
+                })}
+                {subset.length > 60 && (
+                  <small>Уточните поиск · ещё {subset.length - 60}</small>
+                )}
+              </div>
+            )
+          );
+        })}
+      </div>
     </details>
   );
 }

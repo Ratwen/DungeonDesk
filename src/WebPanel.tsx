@@ -1,5 +1,7 @@
 import { useState } from "preact/hooks";
 import { attitudes, type Campaign, type Relation } from "./core";
+import { catalog } from "./markers";
+import { Chips } from "./MarkerPanel";
 import { network, branches } from "./network";
 import { Users, UserRound, Landmark, ArrowRight, Pencil } from "lucide-preact";
 import "./network.css";
@@ -20,7 +22,8 @@ export function Network({
   visit: (id: string) => void;
   edit: (from: string, to: string) => void;
 }) {
-  const graph = network(c);
+  const graph = network(c, true);
+  const label = (r: Relation) => (r.id.startsWith("@") ? r.note : r.attitude);
   const { actors, neighbors } = graph;
   const [center, focus] = useState(() =>
     initial && actors.has(initial)
@@ -32,6 +35,7 @@ export function Network({
   const all = branches(graph, center, filter);
   const visible = all.slice(page * 6, page * 6 + 6);
   const actor = actors.get(center)!;
+  const focusCard = c.entries.find((e) => e.id === center);
   const rows = Math.max(1, Math.ceil(visible.length / 2));
   function choose(id: string) {
     focus(id);
@@ -85,7 +89,7 @@ export function Network({
             }}
           >
             <option value="">Все отношения</option>
-            {attitudes.map((a) => (
+            {[...attitudes, "Карточки"].map((a) => (
               <option>{a}</option>
             ))}
           </select>
@@ -105,6 +109,7 @@ export function Network({
         <span class="space" />
         <small aria-live="polite">Связанных участников · {all.length}</small>
       </div>
+      {focusCard && <Chips rows={catalog(c)} e={focusCard} visit={choose} />}
       {visible.length ? (
         <>
           <p>
@@ -165,13 +170,11 @@ export function Network({
                   {node(id)}
                   {edges.map((r) => (
                     <span
-                      data-mobile={
-                        (r.from === center ? "→ " : "← ") + r.attitude
-                      }
+                      data-mobile={(r.from === center ? "→ " : "← ") + label(r)}
                       style={{ color: color(r) }}
                     >
                       {(r.from === center) !== left ? "→ " : "← "}
-                      {r.attitude}
+                      {label(r)}
                     </span>
                   ))}
                 </button>
@@ -199,16 +202,20 @@ export function Network({
             edges.map((r) => (
               <button
                 class="edge-detail"
-                onClick={() => edit(r.from, r.to ?? "")}
+                onClick={() =>
+                  r.id.startsWith("@")
+                    ? visit(r.from === center ? r.to! : r.from)
+                    : edit(r.from, r.to ?? "")
+                }
               >
                 <span>
                   <b>
                     {name(r.from)} <ArrowRight /> {name(r.to)}
                   </b>{" "}
-                  · <span style={{ color: color(r) }}>{r.attitude}</span>
-                  {r.note && <small>{r.note}</small>}
+                  · <span style={{ color: color(r) }}>{label(r)}</span>
+                  {!r.id.startsWith("@") && r.note && <small>{r.note}</small>}
                 </span>
-                <Pencil />
+                {!r.id.startsWith("@") && <Pencil />}
               </button>
             )),
           )}

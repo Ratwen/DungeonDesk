@@ -810,3 +810,33 @@ test("migration keeps legacy tags, IDs and linked media references across marker
   expect(copy.markers).toEqual(c.markers);
   expect(copy.entries.find((x) => x.id === npc.id)?.marks).toEqual(npc.marks);
 });
+
+test("geography and memberships follow IDs across renames and reimport", async () => {
+  const c = demo(),
+    npc = c.entries.find((e) => e.type === "NPC")!;
+  const factions = ["Охрана", "Маги"].map((name) => ({
+    ...npc,
+    sheet: undefined,
+    stats: undefined,
+    name,
+    id: name === "Маги" ? "mages" : "guards",
+    type: "Фракция",
+    links: [],
+    tags: "",
+  }));
+  c.entries.push(...factions);
+  npc.tags = "Охрана, Нефритовые ворота, Торговец";
+  initMarkers(c);
+  toggle(c, npc, catalog(c).find((m) => m.id === "@mages")!);
+  factions[0].name = "Караул";
+  expect(npc.links.filter((k) => k === factions[0].id)).toHaveLength(1);
+  const copy = (await inspect(await seal([c], [])))[0].c;
+  expect(
+    catalog(copy)
+      .filter((m) => assigned(npc, m))
+      .map((m) => m.name),
+  ).toEqual(
+    expect.arrayContaining(["Караул", "Маги", "Нефритовые ворота", "Торговец"]),
+  );
+  expect(npc.tags).toContain("Охрана");
+});
