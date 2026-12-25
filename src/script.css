@@ -1,6 +1,6 @@
 .shelves {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .shelves button {
@@ -16,6 +16,27 @@
   background: #292420;
   color: #efc98f;
   border-color: #524234;
+}
+.shelves button:nth-child(3) {
+  background: #202532;
+  color: #b8cffa;
+  border-color: #404c68;
+}
+@media (max-width: 1160px) {
+  .shelves button {
+    font-size: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 4px;
+  }
+  .shelves span {
+    margin-left: 0;
+  }
+  .shelves svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 .shelves button:hover,
 .shelves [aria-pressed="true"] {
@@ -219,5 +240,15 @@
   }
   .run-actions {
     margin-left: 0;
+  }
+}
+@media (max-width: 560px) {
+  .shelves button {
+    font-size: 13px;
+  }
+  .shelves b {
+    order: 1;
+    width: 100%;
+    overflow-wrap: anywhere;
   }
 }

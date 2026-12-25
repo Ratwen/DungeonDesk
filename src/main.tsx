@@ -80,6 +80,7 @@ import {
   Lock,
   Users,
   Landmark,
+  MapPin,
   ClipboardList,
   Edit3,
   Search,
@@ -1178,11 +1179,27 @@ function Records() {
     marks.find((m) => m.group === group && assigned(r, m))?.name ??
     "Без группы";
 
+  const shelfType =
+    scope === "places"
+      ? "Локация"
+      : scope === "factions"
+        ? "Фракция"
+        : scope === "people"
+          ? "NPC"
+          : filter;
   const types = new Map(marks.map((m) => [m.id, m]));
   const member = (r: Entry, k: string) =>
     !!r.marks?.some((id) => {
       const m = types.get(id);
       if (!m) return false;
+      if (k === "places")
+        return (
+          m.blocks.includes("Локация") ||
+          (m.group === "Тип" &&
+            ["Локация", "Регион", "Город", "Государство"].includes(
+              m.legacy ?? m.name,
+            ))
+        );
       return k === "people"
         ? m.group === "Тип" && ["NPC", "Персонаж"].includes(m.legacy ?? m.name)
         : m.blocks.includes("Фракция") ||
@@ -1283,11 +1300,7 @@ function Records() {
         <button
           class="primary"
           onClick={() =>
-            add(
-              kind,
-              card ? "" : c.session,
-              card && scope === "factions" ? "Фракция" : filter,
-            )
+            add(kind, card ? "" : c.session, card ? shelfType : filter)
           }
         >
           <Plus />
@@ -1332,6 +1345,7 @@ function Records() {
           {[
             ["people", "Персонажи"],
             ["factions", "Фракции"],
+            ["places", "Локации"],
           ].map(([key, title]) => (
             <button
               aria-label={title}
@@ -1343,7 +1357,13 @@ function Records() {
                 redraw();
               }}
             >
-              {key === "people" ? <Users /> : <Landmark />}
+              {key === "people" ? (
+                <Users />
+              ) : key === "places" ? (
+                <MapPin />
+              ) : (
+                <Landmark />
+              )}
               <b>{title}</b>
               <span>{rows.filter((r) => member(r, key)).length}</span>
             </button>
@@ -1437,14 +1457,15 @@ function Records() {
         <article>
           {scope === "people"
             ? "Пока нет героев и NPC."
-            : "Пока нет фракций, кланов и организаций."}
-          <button
-            class="primary"
-            onClick={() =>
-              add("card", "", scope === "people" ? "NPC" : "Фракция")
-            }
-          >
-            {scope === "people" ? "Создать NPC" : "Создать фракцию"}
+            : scope === "places"
+              ? "Пока нет локаций, городов, регионов и государств."
+              : "Пока нет фракций, кланов и организаций."}
+          <button class="primary" onClick={() => add("card", "", shelfType)}>
+            {scope === "people"
+              ? "Создать NPC"
+              : scope === "places"
+                ? "Создать локацию"
+                : "Создать фракцию"}
           </button>
         </article>
       )}

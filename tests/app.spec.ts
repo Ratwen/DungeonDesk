@@ -2455,3 +2455,27 @@ test("interleave private notes and speech then read only player passages after r
   await expect(d).toHaveCount(0);
   await expect(p.locator(".beat.note").last()).toContainText("Ловушка");
 });
+
+test("locations shelf lists places but excludes their residents and creates locations", async ({
+  page: p,
+}) => {
+  await click(p, "Энциклопедия");
+  await p.getByPlaceholder("Поиск по названию, тегам и тексту").fill("Мэй");
+  await click(p, "Локации");
+  await expect(p.locator(".record")).toHaveCount(1);
+  await expect(p.locator(".record")).toContainText("Нефритовые ворота");
+  promptNext(p, "Мельница");
+  await click(p, "Создать");
+  await expect(p.locator("main .marks").first()).toContainText("Локация");
+  await click(p, "К списку");
+  await expect(button(p, "Локации")).toHaveAttribute("aria-pressed", "true");
+  await expect(p.locator(".record")).toHaveCount(2);
+  for (const width of [1280, 800, 360]) {
+    await p.setViewportSize({ width, height: 720 });
+    expect(
+      await p
+        .locator(".shelves")
+        .evaluate((e) => e.scrollWidth - e.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  }
+});
