@@ -114,7 +114,9 @@ export function pack(list: Campaign[], parts: Blob[], digest?: string) {
   const manifest = new Blob([
     JSON.stringify({
       format: "DungeonDesk",
-      version: list.some((c) => c.markers || c.entries.some((e) => e.routes))
+      version: list.some(
+        (c) => c.markers || c.entries.some((e) => e.routes || e.script),
+      )
         ? 10
         : 9,
       list,

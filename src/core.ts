@@ -55,6 +55,11 @@ const marker = z.object({
 });
 export type Marker = z.infer<typeof marker>;
 const entry = z.object({
+  script: z
+    .array(
+      z.object({ kind: z.enum(["say", "note", "check", "choice"]), text: str }),
+    )
+    .optional(),
   marks: z.array(key).optional(),
   extra: z.record(str).optional(),
   routes: z.array(z.object({ to: key, when: str })).optional(),

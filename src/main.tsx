@@ -1,3 +1,4 @@
+import { ScriptEditor, ScriptView, Reader } from "./Script";
 import { Routes } from "./Routes";
 import { initMarkers, modules, assigned, catalog } from "./markers";
 import { Modules, MarkerTools, Chips } from "./MarkerPanel";
@@ -77,7 +78,8 @@ import {
   Shield,
   Check,
   Lock,
-  Quote,
+  Users,
+  Landmark,
   ClipboardList,
   Edit3,
   Search,
@@ -248,9 +250,14 @@ function openModal(m = "") {
   modal = m;
   redraw();
 }
+let scope = "";
+function setScope(value: string) {
+  scope = value;
+}
 let returnTo = "";
 function go(i: number) {
   returnTo = "";
+  if (i !== 1) scope = "";
   page = i;
   selected = query = filter = fileId = "";
   if (innerWidth < 1000) left = false;
@@ -303,11 +310,11 @@ function visit(k: string): void {
   }
   save();
 }
-function add(kind: Entry["kind"], parent = "") {
+function add(kind: Entry["kind"], parent = "", type = filter) {
   const name = prompt(ru.tree[kind] + " — название")?.trim();
   if (!name) return;
   const e = item(kind, name, parent);
-  if (kind === "card" && filter) e.type = filter;
+  if (kind === "card" && type) e.type = type;
   c.entries.push(e);
   if (page === 0) c.live = false;
   visit(e.id);
@@ -473,7 +480,11 @@ function Editor({ e }: { e: Entry }) {
           options(children(e.parent)),
           (v) => (e.sceneRef = v || undefined),
         )}
-      {inputs({ text: "Описание · Markdown" })}
+      {scene ? (
+        <ScriptEditor key={e.id} e={e} save={save} />
+      ) : (
+        inputs({ text: "Описание · Markdown" })
+      )}
       {(note || card) &&
         !!e.secret &&
         field("Скрытая деталь", e.secret, (v) => (e.secret = v), true)}
@@ -582,7 +593,6 @@ function Editor({ e }: { e: Entry }) {
             </small>
           </fieldset>
           {inputs({
-            read: "Для зачитывания",
             secret: "Заметки мастера",
             start: "Начало",
             end: "Завершение",
@@ -788,6 +798,7 @@ function Tree() {
   };
   return draw("", 0);
 }
+let readingIndex = 0;
 function Scenario() {
   const e = by(c.active),
     scenes = children(c.session),
@@ -834,7 +845,7 @@ function Scenario() {
         </>
       ) : (
         <>
-          <div class="hero">
+          <div class="hero run-title">
             <button onClick={() => openModal("Структура сценария")}>
               {e.doneAt && <Check />}
               {i >= 0
@@ -857,37 +868,81 @@ function Scenario() {
               )}
             </div>
           </div>
-          {e.kind === "scene" && (
-            <>
-              <div class="wrap journal-tools">
+          <div class="wrap sound-strip">
+            {e.cue && (
+              <button
+                onClick={() => {
+                  const k = e.cue!;
+                  if (k.startsWith("@")) {
+                    mix.stop(2);
+                    mix.env.effect(k.slice(1) as keyof typeof cues);
+                  } else mix.play(2, k);
+                }}
+              >
+                <Play />
+                {e.cue.startsWith("@")
+                  ? cues[e.cue.slice(1) as keyof typeof cues]
+                  : audio().find((f) => f.id === e.cue)?.name}
+              </button>
+            )}
+            {e.atmosphere && (
+              <button
+                class="chip"
+                onClick={() => mix.applyAtmosphere(e.atmosphere!)}
+              >
+                <AudioLines />
+                {available(c).find((a) => a.id === e.atmosphere)?.name}
+              </button>
+            )}
+            {e.track && (
+              <button onClick={() => mix.play(0, e.track!)}>
+                <Music />
+                {audio().find((f) => f.id === e.track)?.name}
+              </button>
+            )}
+            {e.track && e.atmosphere && (
+              <button class="primary" onClick={() => mix.scene(e, true)}>
+                Включить оба
+              </button>
+            )}
+            {c.presets.some((p) => p.id === e.preset) && (
+              <button
+                onClick={() => {
+                  mix.preset(e.preset);
+                  save();
+                }}
+              >
+                <Music /> Включить пресет
+              </button>
+            )}
+            {c.templates.some((t) => t.id === e.template) && (
+              <button onClick={() => loadBattle(e.template)}>Начать бой</button>
+            )}
+            {e.kind === "scene" && (
+              <div class="run-actions">
+                {" "}
                 <button class="primary" onClick={() => quick("Событие")}>
                   + Событие
                 </button>
                 <button onClick={() => quick("Решение")}>+ Решение</button>
-                <button onClick={() => openModal("Импровизация")}>
-                  Импровизация
-                </button>
-                {journalTabs
-                  .filter((tab) => tab !== "Последствия")
-                  .map((tab) => (
-                    <button onClick={() => openModal(tab)}>{tab}</button>
-                  ))}
               </div>
+            )}
+          </div>
+          {e.kind === "scene" && (
+            <>
               <ReminderList key={e.id} c={c} save={save} visit={visit} live />
               <LastTime c={c} visit={visit} />
               <LivePlan c={c} visit={visit} />
             </>
           )}
-          {e.read && (
-            <article class="quote">
-              <h3>
-                <Quote />
-                Для зачитывания
-              </h3>
-              <Markdown text={e.read} />
-            </article>
-          )}
-          <Markdown text={e.text} />
+          <ScriptView
+            key={e.id}
+            e={e}
+            read={(i) => {
+              readingIndex = i;
+              openModal("Чтение вслух");
+            }}
+          />{" "}
           {e.tasks.length > 0 && (
             <article>
               <h3>
@@ -942,60 +997,18 @@ function Scenario() {
           )}
           {e.image && <Media k={e.image} />}
           {attachments(e)}
-          <div class="wrap">
-            {e.cue && (
-              <button
-                onClick={() => {
-                  const k = e.cue!;
-                  if (k.startsWith("@")) {
-                    mix.stop(2);
-                    mix.env.effect(k.slice(1) as keyof typeof cues);
-                  } else mix.play(2, k);
-                }}
-              >
-                <Play />
-                {e.cue.startsWith("@")
-                  ? cues[e.cue.slice(1) as keyof typeof cues]
-                  : audio().find((f) => f.id === e.cue)?.name}
-              </button>
-            )}
-            {e.atmosphere && (
-              <button
-                class="chip"
-                onClick={() => mix.applyAtmosphere(e.atmosphere!)}
-              >
-                <AudioLines />
-                {available(c).find((a) => a.id === e.atmosphere)?.name}
-              </button>
-            )}
-            {e.track && (
-              <button onClick={() => mix.play(0, e.track!)}>
-                <Music />
-                {audio().find((f) => f.id === e.track)?.name}
-              </button>
-            )}
-            {e.track && e.atmosphere && (
-              <button class="primary" onClick={() => mix.scene(e, true)}>
-                Включить оба
-              </button>
-            )}
-            {c.presets.some((p) => p.id === e.preset) && (
-              <button
-                onClick={() => {
-                  mix.preset(e.preset);
-                  save();
-                }}
-              >
-                <Music /> Включить пресет
-              </button>
-            )}
-            {c.templates.some((t) => t.id === e.template) && (
-              <button onClick={() => loadBattle(e.template)}>Начать бой</button>
-            )}
-          </div>
-
           {e.kind === "scene" ? (
             <>
+              <div class="wrap journal-tools">
+                <button onClick={() => openModal("Импровизация")}>
+                  Импровизация
+                </button>
+                {journalTabs
+                  .filter((tab) => tab !== "Последствия")
+                  .map((tab) => (
+                    <button onClick={() => openModal(tab)}>{tab}</button>
+                  ))}
+              </div>
               {(!right || combatId === c.id) && hand(e)}
               <div class="wrap journal-tools">
                 <button
@@ -1165,6 +1178,17 @@ function Records() {
     marks.find((m) => m.group === group && assigned(r, m))?.name ??
     "Без группы";
 
+  const types = new Map(marks.map((m) => [m.id, m]));
+  const member = (r: Entry, k: string) =>
+    !!r.marks?.some((id) => {
+      const m = types.get(id);
+      if (!m) return false;
+      return k === "people"
+        ? m.group === "Тип" && ["NPC", "Персонаж"].includes(m.legacy ?? m.name)
+        : m.blocks.includes("Фракция") ||
+            (m.group === "Тип" &&
+              ["Фракция", "Клан", "Организация"].includes(m.legacy ?? m.name));
+    });
   const card = page === 1,
     kind = card ? "card" : "note",
     e = by(selected),
@@ -1258,7 +1282,13 @@ function Records() {
         <button onClick={() => openModal("Импровизация")}>Импровизация</button>
         <button
           class="primary"
-          onClick={() => add(kind, card ? "" : c.session)}
+          onClick={() =>
+            add(
+              kind,
+              card ? "" : c.session,
+              card && scope === "factions" ? "Фракция" : filter,
+            )
+          }
         >
           <Plus />
           Создать
@@ -1298,6 +1328,29 @@ function Records() {
       </div>
       {!card && journalTools()}
       {card && (
+        <div class="shelves">
+          {[
+            ["people", "Персонажи"],
+            ["factions", "Фракции"],
+          ].map(([key, title]) => (
+            <button
+              aria-label={title}
+              aria-pressed={scope === key}
+              onClick={() => {
+                setScope(scope === key ? "" : key);
+                query = filter = "";
+                selectMarks([]);
+                redraw();
+              }}
+            >
+              {key === "people" ? <Users /> : <Landmark />}
+              <b>{title}</b>
+              <span>{rows.filter((r) => member(r, key)).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {card && (
         <div class="wrap">
           {[
             ["", "Все карточки"],
@@ -1307,8 +1360,13 @@ function Records() {
             ["Артефакт", "Артефакты"],
           ].map(([k, t]) => (
             <button
-              class={filter === k ? "chosen" : ""}
+              class={!scope && filter === k ? "chosen" : ""}
               onClick={() => {
+                setScope("");
+                if (!k) {
+                  query = "";
+                  selectMarks([]);
+                }
                 filter = k;
                 redraw();
               }}
@@ -1318,7 +1376,7 @@ function Records() {
           ))}
         </div>
       )}
-      {card && (
+      {card && !scope && (
         <div class="wrap combat-tools">
           <button onClick={() => openModal("Конструктор столкновений")}>
             Собрать столкновение
@@ -1358,21 +1416,40 @@ function Records() {
           </div>
         </>
       )}
-      {pick(
-        "Тип",
-        filter,
-        [
-          ["", "Все"],
-          ...(card
-            ? marks
-                .filter((m) => m.group === "Тип")
-                .map((m) => [m.legacy ?? m.name, m.name])
-            : [...new Set(rows.map((r) => r.type))].map((t) => [t, t])),
-        ],
-        (v) => (filter = v),
+      {(!scope || !card) &&
+        pick(
+          "Тип",
+          filter,
+          [
+            ["", "Все"],
+            ...(card
+              ? marks
+                  .filter((m) => m.group === "Тип")
+                  .map((m) => [m.legacy ?? m.name, m.name])
+              : [...new Set(rows.map((r) => r.type))].map((t) => [t, t])),
+          ],
+          (v) => {
+            setScope("");
+            filter = v;
+          },
+        )}
+      {card && scope && !rows.some((r) => member(r, scope)) && (
+        <article>
+          {scope === "people"
+            ? "Пока нет героев и NPC."
+            : "Пока нет фракций, кланов и организаций."}
+          <button
+            class="primary"
+            onClick={() =>
+              add("card", "", scope === "people" ? "NPC" : "Фракция")
+            }
+          >
+            {scope === "people" ? "Создать NPC" : "Создать фракцию"}
+          </button>
+        </article>
       )}
       <Paged
-        key={query + filter + chosen.join() + group}
+        key={scope + query + filter + chosen.join() + group}
         grid={card && grid}
         group={card && group ? groupName : undefined}
         rows={rows
@@ -1380,6 +1457,7 @@ function Records() {
           .reverse()
           .filter(
             (r) =>
+              (!card || !scope || member(r, scope)) &&
               (!filter ||
                 (card
                   ? marks.some(
@@ -2940,6 +3018,7 @@ function Dialog() {
           modal === "Саундпад"
             ? "pad-dialog"
             : [
+                  "Чтение вслух",
                   "Материал сцены",
                   "Граф кампании",
                   "План сессии",
@@ -2967,7 +3046,9 @@ function Dialog() {
           <span class="space" />
           {btn("Закрыть", () => openModal(), <X />)}
         </div>
-        {modal === "Граф кампании" ? (
+        {modal === "Чтение вслух" && by(c.active) ? (
+          <Reader e={by(c.active)!} start={readingIndex} />
+        ) : modal === "Граф кампании" ? (
           <Routes c={c} save={save} visit={visit} />
         ) : modal === "В сцене" ? (
           <Glance key={peekKey} />

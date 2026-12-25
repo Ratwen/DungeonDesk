@@ -2408,3 +2408,50 @@ test("campaign graph persists an alternative route and navigates to the scene", 
   await p.getByRole("button", { name: /↳ Рынок фонарей/ }).click();
   await expect(p.locator("h1")).toHaveText("Рынок фонарей");
 });
+
+test("quick shelves combine heroes and NPCs and create factions directly", async ({
+  page: p,
+}) => {
+  await click(p, "Энциклопедия");
+  await click(p, "Фракции");
+  await expect(p.locator(".record")).toHaveCount(0);
+  promptNext(p, "Гильдия");
+  await click(p, "Создать");
+  await click(p, "К списку");
+  await expect(p.locator(".record")).toHaveCount(1);
+  await expect(p.locator(".record")).toContainText("Гильдия");
+  await click(p, "Герои");
+  promptNext(p, "Маг");
+  await click(p, "Создать");
+  await click(p, "К списку");
+  await click(p, "Персонажи");
+  await expect(p.locator(".record")).toHaveCount(2);
+  await expect(p.locator(".record").filter({ hasText: "Гильдия" })).toHaveCount(
+    0,
+  );
+});
+test("interleave private notes and speech then read only player passages after restart", async ({
+  page: p,
+}) => {
+  await click(p, "Подготовка");
+  const input = p.getByLabel("Описание · Markdown", { exact: true });
+  await input.fill("Тайна. Войдите! Ловушка.");
+  await input.evaluate((el: HTMLTextAreaElement) =>
+    el.setSelectionRange(7, 15),
+  );
+  await click(p, "Выделенное вслух");
+  await click(p, "Проведение");
+  await expect(p.locator(".script-view .beat")).toHaveCount(4);
+  await saved(p);
+  await p.reload();
+  await click(p, "Читать 1");
+  const d = p.getByRole("dialog");
+  await expect(d).toContainText("колокол");
+  await click(p, "Следующий фрагмент");
+  await expect(d).toContainText("Войдите!");
+  await expect(d).not.toContainText("Ловушка");
+  await expect(d).not.toContainText("Тайна");
+  await p.keyboard.press("Escape");
+  await expect(d).toHaveCount(0);
+  await expect(p.locator(".beat.note").last()).toContainText("Ловушка");
+});
